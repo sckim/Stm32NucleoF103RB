@@ -141,3 +141,6 @@ Examples/13_DE1SoC_Link/*/Quartus/c5_pin_model_dump.txt
 
 # Claude Code 로컬 설정(.claude, .claude12 등)은 올리지 않는다
 .claude*/
+
+# 삭제 대기 폴더(동의 후 삭제하기 전까지 저장소에 올리지 않는다)
+_to_delete/

@@ -47,4 +47,4 @@ B) master full-duplex 1 byte at 250 kHz (8 bits = 32 us), time after DR write
 
 ## 관련 예제
 
-`01_SPI_Loopback_c`(HAL 루프백, 분주비별 속도), `02_SPI_DMA_Fullduplex_c`(DMA), `12_Advanced_Topics/04_SPI_Slave_Loopback_c`(HAL 슬레이브, 한 프레임 늦은 응답).
+`01_SPI_Loopback`(HAL 루프백, 분주비별 속도), `02_SPI_DMA_Fullduplex_c`(DMA), `12_Advanced_Topics/04_SPI_Slave_Loopback_c`(HAL 슬레이브, 한 프레임 늦은 응답).

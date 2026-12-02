@@ -682,12 +682,12 @@ f_PCLK = PCLK2 (SPI1)  또는  PCLK1 (SPI2)
 <p>각 예제가 이 개념설명의 어느 경로를 쓰는지 정리했다. 모든 예제는 SPI1 마스터, SYSCLK 64 MHz에서 PCLK2 = 64 MHz, 8비트 프레임, MSB 먼저, 모드 0(CPOL = 0, CPHA = 0), 소프트웨어 NSS(CS는 GPIO), CRC 끔이다. 개별 예제설명은 아직 없으므로 폴더로 연결한다. 슬레이브 장치의 명령·최대 클럭 같은 값은 각 예제의 설명이며 이 개념설명의 근거 문서에 있는 내용이 아니다.</p>
 <div class="tablewrap"><table>
 <tr><th>예제</th><th>지나가는 경로</th><th>이 개념설명의 장</th></tr>
-<tr><td><a href="01_SPI_Loopback_c/">01_SPI_Loopback_c</a></td><td>MOSI와 MISO를 직접 이어 원을 마스터 혼자 이룬다(보낸 값 = 받은 값). 폴링 전이중: DR 쓰기 → TXE·RXNE 확인 → DR 읽기. BR을 ÷256·÷64·÷16·÷4(250 kHz·1 MHz·4 MHz·16 MHz)로 바꿔 계산값과 실제 소요 시간을 비교한다. 바꿀 때마다 SPI를 다시 설정한다</td><td><a href="#s2">2</a>, <a href="#s4">4</a>, <a href="#s7">7①②</a></td></tr>
+<tr><td><a href="01_SPI_Loopback/">01_SPI_Loopback</a><br><a href="01_SPI_Loopback/01_SPI_Loopback%20예제설명.html">예제설명</a></td><td>MOSI와 MISO를 직접 이어 원을 마스터 혼자 이룬다(보낸 값 = 받은 값). 폴링 전이중: DR 쓰기 → TXE·RXNE 확인 → DR 읽기. BR을 ÷256·÷64·÷16·÷4(250 kHz·1 MHz·4 MHz·16 MHz)로 바꿔 계산값과 실제 소요 시간을 비교한다. 바꿀 때마다 SPI를 다시 설정한다</td><td><a href="#s2">2</a>, <a href="#s4">4</a>, <a href="#s7">7①②</a></td></tr>
 <tr><td><a href="02_SPI_DMA_Fullduplex_c/">02_SPI_DMA_Fullduplex_c</a></td><td>TXDMAEN·RXDMAEN으로 TXE → DMA1 채널 3, RXNE → 채널 2. ÷8(8 MHz)로 512바이트(최소 512 µs)를 보내는 동안 CPU가 다른 일을 한 횟수를 폴링과 비교한다</td><td><a href="#s6">6②</a>, <a href="#s7">7④</a></td></tr>
 <tr><td><a href="03_SPI_OLED_SSD1306_c/">03_SPI_OLED_SSD1306_c</a></td><td>단선 양방향 송신(BIDIMODE = 1, BIDIOE = 1): MOSI만 쓰고 수신이 없어 OVR이 생기지 않는다. ÷8(8 MHz)로 1024바이트 화면(최소 1.02 ms). CS와 명령/데이터 구분 핀은 GPIO</td><td><a href="#s5">5</a>, <a href="#s7">7③</a></td></tr>
 <tr><td><a href="04_SPI_SDcard_c/">04_SPI_SDcard_c</a></td><td>전이중. 응답을 읽으려고 더미 0xFF를 계속 보낸다. 초기화는 ÷256(250 kHz), 이후 SPI를 다시 설정해 ÷8(8 MHz)로 올린다. 블록 읽기 512바이트는 최소 512 µs</td><td><a href="#s2">2</a>, <a href="#s4">4</a>, <a href="#s5">5</a></td></tr>
 <tr><td><a href="05_SPI_Flash_W25Qxx_c/">05_SPI_Flash_W25Qxx_c</a></td><td>전이중, ÷8. CS를 내린 한 구간이 명령 하나이다(명령 바이트 → 주소 → 더미를 보내며 데이터 받기). CS를 GPIO로 직접 올리고 내려야 하는 이유(SSOE 출력은 SPE 동안 계속 Low)가 드러난다</td><td><a href="#s2">2</a>, <a href="#s5">5</a>, <a href="#s8">8</a></td></tr>
-<tr><td><a href="06_SPI_MAX7219_c/">06_SPI_MAX7219_c</a></td><td>단선 양방향 송신, ÷64(1 MHz). DFF = 0인 8비트 프레임 두 개를 CS Low 한 구간에 연달아 보내 장치가 요구하는 16비트를 만든다. CS를 올리는 순간 장치가 값을 반영하는 시프트 레지스터형 장치로, 데이지 체인 개념과 연결된다</td><td><a href="#s2">2</a>, <a href="#s5">5</a>, Q11</td></tr>
+<tr><td><a href="06_SPI_MAX7219/">06_SPI_MAX7219</a><br><a href="06_SPI_MAX7219/06_SPI_MAX7219%20예제설명.html">예제설명</a></td><td>단선 양방향 송신, ÷64(1 MHz). DFF = 0인 8비트 프레임 두 개를 CS Low 한 구간에 연달아 보내 장치가 요구하는 16비트를 만든다. CS를 올리는 순간 장치가 값을 반영하는 시프트 레지스터형 장치로, 데이지 체인 개념과 연결된다</td><td><a href="#s2">2</a>, <a href="#s5">5</a>, Q11</td></tr>
 </table></div>
 
 <div class="box ok">

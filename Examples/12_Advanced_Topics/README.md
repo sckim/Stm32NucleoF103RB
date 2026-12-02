@@ -11,7 +11,7 @@
 | 01 | [01_ADC_Injected_c](01_ADC_Injected_c) | HAL, DMA | 주입 채널이 연속 변환에 끼어들기 | 03_ADC/05_ADC_AnalogWatchdog_c (연속 변환 + DMA 패턴) |
 | 02 | [02_ADC_DualMode_c](02_ADC_DualMode_c) | HAL, DMA | ADC1+ADC2 동시 샘플링(듀얼 모드), 32비트 DMA | 03_ADC/04_ADC_DMA_TimTrigger (단일 ADC 스캔) |
 | 03 | [03_I2C_Slave_Loopback_c](03_I2C_Slave_Loopback_c) | HAL | 슬레이브 모드, 리슨/주소 일치 콜백 | 04_I2C_Communication/01_I2C_Scan |
-| 04 | [04_SPI_Slave_Loopback_c](04_SPI_Slave_Loopback_c) | HAL | 슬레이브 모드, 하드웨어 NSS, 응답 장전 | 05_SPI_Communication/01_SPI_Loopback_c |
+| 04 | [04_SPI_Slave_Loopback_c](04_SPI_Slave_Loopback_c) | HAL | 슬레이브 모드, 하드웨어 NSS, 응답 장전 | 05_SPI_Communication/01_SPI_Loopback |
 | 05 | [05_TIM_Cascade32_c](05_TIM_Cascade32_c) | HAL | 마스터/슬레이브로 잇는 32비트 카운터, 스톱워치 | 06_Timers_RTC/01_TIM_TimeBase |
 | 06 | [06_DMA_Priority_c](06_DMA_Priority_c) | HAL | 채널 우선순위와 중재, 완료 시각 측정 | 07_DMA/01_DMA_MemToMem |
 | 07 | [07_PendSV_ContextSwitch_Reg_c](07_PendSV_ContextSwitch_Reg_c) | 레지스터+ASM | 미니 선점형 RTOS | 08_Clock_System/03_ExceptionModel_VectorTable_Reg_c (예외 진입/복귀 기초) |

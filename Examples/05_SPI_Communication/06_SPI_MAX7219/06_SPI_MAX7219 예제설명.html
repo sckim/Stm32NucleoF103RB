@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>06_SPI_MAX7219 예제설명</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+
+/* Layout: 한 열 예제설명(최대 860px) — 문제 → PCF8574 동작 → 시뮬레이터 → 레지스터 → HAL → 코드 → 실험 → 트러블슈팅 → 문제 순서.
+   색을 전 구간에서 고정한다: 쓴 값 W/데이터 바이트=파랑(c0), 켜진 LED=주황(c1), 읽은 값 R=청록(c2), 주소/외부 입력=보라(c3). (다른 예제설명과 같은 기본 토큰) */
+:root{
+  --bg:#F2F5F7; --surface:#FFFFFF; --surface2:#E7ECF0; --fg:#14222C; --muted:#52636F; --line:#CBD5DC;
+  --c0:#1D4ED8; --c0-soft:#DCE6FB; --c1:#C2410C; --c1-soft:#FDE6DA; --c2:#0F766E; --c2-soft:#D5F0EC; --c3:#7E22CE; --c3-soft:#EEDFFB;
+  --code-bg:#0F1B24; --code-fg:#D7E3EA; --code-cmt:#7F95A3; --code-kw:#8CC7F5; --code-hl:#F3B27A;
+  --warn:#9A3412; --warn-bg:#FFF1E6; --ok:#166534; --ok-bg:#E4F5EA;
+  --font-body:"Noto Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,Consolas,"Courier New",monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E171E; --surface:#16232C; --surface2:#1E2F3A; --fg:#E4ECF1; --muted:#9BB0BC; --line:#2F4350;
+  --c0:#7AA2F7; --c0-soft:#1A2A4A; --c1:#FB923C; --c1-soft:#3A2416; --c2:#2DD4BF; --c2-soft:#10332F; --c3:#C79BF5; --c3-soft:#2E1F44;
+  --code-bg:#0A1319; --code-fg:#D7E3EA; --code-cmt:#7F95A3; --code-kw:#8CC7F5; --code-hl:#F3B27A;
+  --warn:#FDBA74; --warn-bg:#3A2416; --ok:#86EFAC; --ok-bg:#12301D; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E171E; --surface:#16232C; --surface2:#1E2F3A; --fg:#E4ECF1; --muted:#9BB0BC; --line:#2F4350;
+  --c0:#7AA2F7; --c0-soft:#1A2A4A; --c1:#FB923C; --c1-soft:#3A2416; --c2:#2DD4BF; --c2-soft:#10332F; --c3:#C79BF5; --c3-soft:#2E1F44;
+  --code-bg:#0A1319; --code-fg:#D7E3EA; --code-cmt:#7F95A3; --code-kw:#8CC7F5; --code-hl:#F3B27A;
+  --warn:#FDBA74; --warn-bg:#3A2416; --ok:#86EFAC; --ok-bg:#12301D; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:16px;line-height:1.75;margin:0;
+  padding-block:0 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:860px;margin:0 auto}
+header{padding-block:40px 8px}
+.kicker{font-family:var(--font-mono);font-size:13px;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.25;margin:8px 0 12px;text-wrap:balance;font-weight:700}
+.lead{color:var(--muted);margin:0;max-width:62ch}
+nav.toc{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0 0;padding:0;list-style:none}
+nav.toc a{display:block;padding:6px 12px;border:1px solid var(--line);border-radius:6px;color:var(--fg);text-decoration:none;font-size:14px;background:var(--surface)}
+nav.toc a:hover,nav.toc a:focus-visible{border-color:var(--c0);outline:2px solid var(--c0);outline-offset:1px}
+section{margin-top:56px}
+h2{font-size:24px;line-height:1.35;margin:0 0 12px;text-wrap:balance;font-weight:700}
+h3{font-size:18px;margin:28px 0 8px;font-weight:700}
+p{margin:0 0 14px;max-width:68ch}
+ul,ol{margin:0 0 14px;padding-left:22px;max-width:68ch}
+li{margin-bottom:4px}
+code{font-family:var(--font-mono);font-size:.9em;background:var(--surface2);padding:1px 6px;border-radius:4px}
+a{color:var(--c0)}
+.k0{color:var(--c0);font-weight:700} .k1{color:var(--c1);font-weight:700} .k2{color:var(--c2);font-weight:700} .k3{color:var(--c3);font-weight:700}
+.box{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:16px 18px;margin:16px 0}
+.box.warn{background:var(--warn-bg);border-color:var(--warn)} .box.ok{background:var(--ok-bg);border-color:var(--ok)}
+.box > :last-child{margin-bottom:0}
+.label{font-family:var(--font-mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.tablewrap{overflow-x:auto;margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--surface)}
+th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}
+th{background:var(--surface2);font-weight:700;white-space:nowrap}
+td.m,th.m{font-family:var(--font-mono);font-size:13.5px}
+td.n{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+
+/* diagrams */
+.diag{max-width:760px;margin:18px auto}
+.diag svg{display:block;width:100%;height:auto}
+.diag .bx{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+.diag .bx.d0{stroke:var(--c0);fill:var(--c0-soft)} .diag .bx.d1{stroke:var(--c1);fill:var(--c1-soft)} .diag .bx.d2{stroke:var(--c2);fill:var(--c2-soft)} .diag .bx.d3{stroke:var(--c3);fill:var(--c3-soft)}
+.diag .bx.ack{fill:var(--ok-bg);stroke:var(--ok)} .diag .bx.nack{fill:var(--warn-bg);stroke:var(--warn)}
+.diag .t{font-family:var(--font-body);font-size:13px;fill:var(--fg)}
+.diag .s{font-family:var(--font-mono);font-size:11px;fill:var(--muted)}
+.diag .w{stroke:var(--muted);stroke-width:1.6;fill:none}
+.diag .w0{stroke:var(--c0);stroke-width:1.8;fill:none} .diag .w1{stroke:var(--c1);stroke-width:1.8;fill:none}
+.diag .w2{stroke:var(--c2);stroke-width:1.8;fill:none} .diag .w3{stroke:var(--c3);stroke-width:1.8;fill:none}
+.diag .led{fill:var(--c1-soft);stroke:var(--c1);stroke-width:1.6}
+.diag .ah{fill:var(--muted)}
+.capt{font-size:14px;color:var(--muted);margin:6px 2px 14px}
+
+/* 회로 연결도(.schem): 색은 토큰만 사용 — 선 fg, SCL c0, SDA c1, 3.3V c2, GND muted */
+.schem{max-width:860px;margin:18px auto}
+.schem svg{display:block;width:100%;height:auto}
+.schem figcaption{font-size:14px;color:var(--muted);margin:6px 2px 14px}
+.schem .bd{fill:var(--surface2);stroke:var(--fg);stroke-width:1.6}
+.schem .rs{fill:var(--surface);stroke:var(--fg);stroke-width:1.5}
+.schem .ld{fill:var(--c1-soft);stroke:var(--fg);stroke-width:1.5;stroke-linejoin:round}
+.schem .ln{stroke:var(--fg);stroke-width:1.6;fill:none}
+.schem .ar{stroke:var(--fg);stroke-width:1.1;fill:none}
+.schem .sc{stroke:var(--c0);stroke-width:2;fill:none} .schem .sd{stroke:var(--c1);stroke-width:2;fill:none}
+.schem .pw{stroke:var(--c2);stroke-width:1.8;fill:none} .schem .gd{stroke:var(--muted);stroke-width:1.8;fill:none}
+.schem .dsc{fill:var(--c0)} .schem .dsd{fill:var(--c1)} .schem .dpw{fill:var(--c2)}
+.schem text{font-family:var(--font-mono);font-size:12px;fill:var(--fg)}
+.schem .tt{font-family:var(--font-body);font-size:14px;font-weight:700}
+.schem .tl{font-size:13px} .schem .tn{fill:var(--muted)} .schem .tm{fill:var(--muted)}
+.schem .tp{fill:var(--c2);font-weight:600} .schem .tsc{fill:var(--c0);font-weight:600} .schem .tsd{fill:var(--c1);font-weight:600}
+
+/* flow */
+.flow{list-style:none;padding:0;margin:16px 0;display:grid;gap:0;max-width:none}
+.flow li{display:grid;grid-template-columns:34px 1fr;gap:12px;margin:0;padding:0 0 14px;position:relative}
+.flow li:not(:last-child)::before{content:"";position:absolute;left:16px;top:34px;bottom:0;width:2px;background:var(--line)}
+.flow .n{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-family:var(--font-mono);font-size:14px;font-weight:600;background:var(--surface2);border:2px solid var(--line)}
+.flow li.hw .n{border-color:var(--c3);color:var(--c3)} .flow li.sw .n{border-color:var(--c0);color:var(--c0)}
+.flow .tx{min-width:0} .flow .tx b{display:block}
+.flow .tx span{color:var(--muted);font-size:14.5px}
+
+/* bit map */
+.bits{display:flex;margin:14px 0;font-family:var(--font-mono);font-size:13px;text-align:center}
+.bits div{flex:1;border:2px solid var(--line);padding:8px 2px;background:var(--surface);min-width:0;margin-left:-2px}
+.bits div:first-child{margin-left:0}
+.bits .b0{border-color:var(--c0);background:var(--c0-soft);position:relative;z-index:1}
+.bits .b3{border-color:var(--c3);background:var(--c3-soft);position:relative;z-index:1}
+.bits small{display:block;color:var(--muted);font-size:11.5px}
+.eq{font-family:var(--font-mono);font-size:14.5px;background:var(--surface2);border-left:4px solid var(--c0);padding:10px 14px;margin:14px 0;overflow-x:auto;white-space:pre-wrap}
+
+/* simulator */
+.sim{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:18px;margin:16px 0}
+.subhead{font-weight:700;margin:18px 0 6px;padding-top:14px;border-top:1px dashed var(--line)}
+.subhead:first-child{margin-top:0;padding-top:0;border-top:0}
+.regs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}
+.stat{border:1px solid var(--line);border-radius:6px;padding:6px 10px;background:var(--bg);min-width:0}
+.stat .k{font-size:12px;color:var(--muted);font-family:var(--font-mono)}
+.stat .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.3;overflow-wrap:anywhere;font-family:var(--font-mono)}
+.stat .v.sm{font-size:15px}
+.stat.good{border-color:var(--ok);background:var(--ok-bg)} .stat.good .v{color:var(--ok)}
+.stat.bad{border-color:var(--warn);background:var(--warn-bg)} .stat.bad .v{color:var(--warn)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+button,select,input{font-family:inherit}
+button{font-size:15px;font-weight:700;padding:9px 14px;border-radius:6px;border:2px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;min-height:44px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+button.hw{border-color:var(--c3);color:var(--c3)} button.hw:hover{background:var(--c3-soft)}
+button.sw{border-color:var(--c0);color:var(--c0)} button.sw:hover{background:var(--c0-soft)}
+button.plain:hover{background:var(--surface2)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 16px;margin:10px 0}
+.ctl label{display:block;font-size:14px;color:var(--muted)}
+.ctl label b{font-family:var(--font-mono);color:var(--fg);font-weight:600}
+.chk{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;min-height:40px}
+.chk label{display:inline-flex;align-items:center;gap:6px;color:var(--fg);font-family:var(--font-mono);font-size:14px}
+.chk input{width:18px;height:18px}
+.uart{font-family:var(--font-mono);font-size:13px;background:var(--code-bg);color:var(--code-fg);border-radius:6px;padding:10px 12px;white-space:pre;overflow:auto;margin:8px 0 0;min-height:2.6em;max-height:15em}
+
+/* pins + LEDs */
+.pins{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:12px 0}
+.pin{border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:6px 2px 8px;text-align:center;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px}
+.pin .nm{font-family:var(--font-mono);font-size:12px;color:var(--muted)}
+.pin button.bit{min-height:44px;width:100%;max-width:52px;padding:4px 0;font-family:var(--font-mono);font-size:18px;border-width:2px}
+.pin button.bit.one{border-color:var(--c0);color:var(--c0);background:var(--surface)}
+.pin button.bit.zero{border-color:var(--c0);background:var(--c0);color:var(--surface)}
+.pin .led{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);background:var(--surface2)}
+.pin .led.on{background:var(--c1);border-color:var(--c1);box-shadow:0 0 12px var(--c1)}
+.pin .lv{font-family:var(--font-mono);font-size:11.5px;color:var(--muted);line-height:1.3;min-height:2.6em}
+.pin .lv.ext{color:var(--c3);font-weight:600}
+.pin label.ex{display:flex;flex-direction:column;align-items:center;font-size:10.5px;color:var(--c3);line-height:1.2;gap:2px}
+.pin label.ex input{width:20px;height:20px;margin:0}
+@media (max-width:480px){.pin button.bit{font-size:15px}.pin .lv{font-size:10px}}
+
+/* frame chips */
+.frame{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 10px;font-family:var(--font-mono);font-size:13px}
+.frame span{border:1.5px solid var(--line);border-radius:5px;padding:3px 8px;background:var(--bg)}
+.frame span.ad{border-color:var(--c3);background:var(--c3-soft)}
+.frame span.dw{border-color:var(--c0);background:var(--c0-soft)}
+.frame span.dr{border-color:var(--c2);background:var(--c2-soft)}
+.frame span.ak{border-color:var(--ok);background:var(--ok-bg);color:var(--ok)}
+.frame span.nk{border-color:var(--warn);background:var(--warn-bg);color:var(--warn)}
+.frame span.sk{border-style:dashed;color:var(--muted)}
+.frame .who{font-size:10px;color:var(--muted);margin-left:4px}
+
+/* waveform */
+.wave{margin:12px 0;overflow-x:auto}
+.wave svg{display:block;width:100%;min-width:560px;height:auto;background:var(--bg);border:1px solid var(--line);border-radius:6px}
+.wave .scl{stroke:var(--fg);stroke-width:1.6;fill:none}
+.wave .sda{stroke:var(--c0);stroke-width:1.8;fill:none}
+.wave .ack{fill:var(--ok-bg);stroke:var(--ok);stroke-width:1}
+.wave .nack{fill:var(--warn-bg);stroke:var(--warn);stroke-width:1}
+.wave .gd{stroke:var(--line);stroke-width:1;stroke-dasharray:3 3;fill:none}
+.wave .mk{fill:var(--c1)}
+.wave text{font-family:var(--font-mono);font-size:10.5px;fill:var(--muted)}
+.wave text.tt{font-family:var(--font-mono);font-size:11.5px;fill:var(--fg);font-weight:600}
+.wave text.tw{fill:var(--c0)} .wave text.tr{fill:var(--c2)} .wave text.tu{fill:var(--c1)}
+
+/* code */
+pre{background:var(--code-bg);color:var(--code-fg);border-radius:8px;padding:14px 16px;overflow-x:auto;margin:0;font-family:var(--font-mono);font-size:13.5px;line-height:1.7;tab-size:2}
+pre code{background:none;padding:0;font-size:inherit;color:inherit}
+.cm{color:var(--code-cmt)} .kw{color:var(--code-kw)} .hl{color:var(--code-hl)}
+.codepair{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;margin:14px 0;align-items:start}
+@media (max-width:760px){.codepair{grid-template-columns:minmax(0,1fr)}}
+.codepair ol{margin:0;padding-left:20px;font-size:15px} .codepair li{margin-bottom:8px}
+.file{font-family:var(--font-mono);font-size:12.5px;color:var(--muted);margin:18px 0 6px}
+
+/* cards */
+.cards2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:16px 0}
+.mode{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:14px 16px;min-width:0}
+.mode.isr{border:2px solid var(--c3)} .mode.cb{border:2px solid var(--c0)}
+.mode b{display:block;margin-bottom:2px}
+.mode .reg{font-family:var(--font-mono);font-size:12.5px;color:var(--muted);display:block;margin-bottom:8px}
+.mode p{font-size:14.5px;margin:0 0 6px}
+
+/* quiz */
+details{border:1px solid var(--line);border-radius:8px;background:var(--surface);margin:10px 0;padding:0}
+summary{cursor:pointer;padding:12px 16px;font-weight:500;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"▸ ";color:var(--c0)} details[open] summary::before{content:"▾ "}
+summary:focus-visible{outline:3px solid var(--fg);outline-offset:-3px;border-radius:8px}
+details .ans{padding:0 16px 14px;color:var(--fg)} details .ans p{margin-bottom:8px}
+.nextprev{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:18px 0 0}
+.nextprev a{border:1px solid var(--line);border-radius:8px;padding:8px 14px;text-decoration:none;color:var(--c0);background:var(--surface)}
+footer{margin-top:64px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="kicker">STM32 Nucleo-F103RB · SPI · 예제설명 · <a href="../05_SPI_Communication%20개념설명.html" style="color:inherit">↑ 05_SPI 개념설명</a></div>
+  <h1>MAX7219: 프레임 16비트로 7세그먼트 8자리를 켠다</h1>
+  <p class="lead">MAX7219는 SPI로 받은 16비트 프레임 <code>[레지스터 주소][데이터]</code>를 CS(LOAD)가 올라가는 순간 내부 레지스터에 반영하는 LED 구동 IC이다. 이 예제는 공통 캐소드(common cathode) 8자리 7세그먼트를 연결하고, 숫자·소수점·문자를 Code B 디코드로 출력한다. 이 설명은 프레임과 레지스터, 숫자가 프레임이 되는 과정, SPI1 설정, 회로의 함정을 차례로 보고, SPI1을 HAL 폴링으로 쓰는 <code>06_SPI_MAX7219</code>의 코드를 읽는다.</p>
+  <nav class="toc" aria-label="목차">
+    <a href="#s1">1. 문제: LED 64개</a><a href="#wiring">회로 연결도</a><a href="#s2">2. MAX7219 동작</a><a href="#s3">3. 직접 만져 보기</a><a href="#s4">4. 레지스터 분석</a><a href="#s5">5. HAL이 해 주는 일</a><a href="#s6">6. 코드 읽기</a><a href="#s7">7. 실험</a><a href="#s8">8. 트러블슈팅</a><a href="#s9">9. 확인 문제</a>
+  </nav>
+</header>
+
+<section id="s1">
+<h2>1. 문제: LED 64개를 핀 몇 개로 켜는가</h2>
+<p>8자리 7세그먼트는 세그먼트 LED가 자리당 8개(A~G, 소수점 DP)이고 8자리이므로 LED가 64개이다. MCU 핀으로 직접 구동하면 핀 64개가 든다. 7세그먼트 표시기는 보통 <b>다중화(multiplexing)</b>로 이 수를 줄인다. 세그먼트 선 8개를 8자리가 공유하고, 자리 선택 선 8개로 한 번에 한 자리만 켠다. 이렇게 해도 핀이 16개이고, 한 자리를 켜 두는 시간이 짧아 눈에 깜박임이 보이지 않게 계속 돌려야 한다.</p>
+<p>MAX7219는 이 일을 칩 안에서 한다. 세그먼트 선 A~G, DP 8개와 자리 선 DIG0~DIG7 8개를 내보내고, 스캔(scan)과 밝기 제어, 숫자를 세그먼트 패턴으로 바꾸는 디코드(decode)까지 맡는다. MCU는 SPI 세 선(DIN, CLK, LOAD)만 쓰고, 표시할 값이 바뀔 때만 프레임을 보낸다. 반복 스캔에 MCU 시간이 들지 않는다.</p>
+<ul>
+  <li>16비트 프레임 <code>[레지스터 주소 8비트][데이터 8비트]</code>가 MSB 먼저 들어가고, <b>LOAD(CS)가 Low에서 High로 오르는 순간</b> 레지스터에 반영됨을 설명할 수 있다.</li>
+  <li>Decode 모드(Code B)에서 데이터 하위 4비트가 숫자·문자로, 비트 7이 소수점으로 쓰임을 읽을 수 있다.</li>
+  <li>숫자 12345678이 어떤 프레임 8개가 되는지 직접 계산할 수 있다(3장).</li>
+  <li>MAX7219가 <b>공통 캐소드</b> 표시기용이라는 점과, 자리 선 방향(DIG0이 왼쪽인가 오른쪽인가)에 따라 숫자가 뒤집힐 수 있음을 안다.</li>
+  <li>SPI1 설정(단선 송신, ÷64, 모드 0)과 HAL이 대신하는 일을 연결한다.</li>
+</ul>
+<div class="box"><div class="label">이 예제의 위치</div>
+<p>05_SPI_Communication 그룹의 여섯 번째 예제이다. 앞의 <a href="../03_SPI_OLED_SSD1306_c/">03_SPI_OLED_SSD1306_c</a>와 같은 단선 송신(MOSI만 사용)을 쓰고, 장치가 "CS가 오르는 순간 값을 반영한다"는 시프트 레지스터형 장치라는 점이 다르다. 개념은 <a href="../05_SPI_Communication%20개념설명.html">05_SPI 개념설명</a>의 2장과 5장에 있다.</p></div>
+<div class="box warn"><div class="label">근거 범위</div>
+<p>MAX7219의 레지스터 번호, Code B 코드표, 전기적 문턱값은 MAX7219 데이터시트의 내용이다. 이 저장소의 <code>Docs/</code>에는 MAX7219 데이터시트가 없으므로 아래 장치 설명은 데이터시트를 직접 대조하지 못했다. 코드에서 확인한 사실(프레임 구성, 레지스터 값, SPI 설정)과 구분해서 읽는다. SPI1 레지스터는 RM0008을 근거로 한다.</p></div>
+</section>
+
+<section id="wiring">
+<h2>회로 연결도</h2>
+<p>이 예제의 회로는 Proteus로 검증했다. STM32의 3.3 V 신호를 74HCT244(레벨 변환 버퍼)로 5 V로 올려 MAX7219에 준다.</p>
+<div class="diag"><svg viewBox="0 0 760 250" role="img" aria-label="PA7, PA4, PA5가 74HCT244를 거쳐 MAX7219의 DIN, LOAD, CLK로 가고, 세그먼트 선과 자리 선이 8자리 7세그먼트로 간다">
+  <rect class="bx d0" x="14" y="40" width="130" height="120" rx="6"/><text class="t" x="34" y="66">STM32F103</text>
+  <text class="s" x="26" y="94">PA7 MOSI → DIN</text><text class="s" x="26" y="114">PA4 GPIO → LOAD</text><text class="s" x="26" y="134">PA5 SCK  → CLK</text>
+  <path class="w0" d="M144 90 L210 90"/><path class="w0" d="M144 110 L210 110"/><path class="w0" d="M144 130 L210 130"/>
+  <rect class="bx d3" x="210" y="40" width="120" height="120" rx="6"/><text class="t" x="228" y="66">74HCT244</text>
+  <text class="s" x="222" y="94">3.3 V → 5 V</text><text class="s" x="222" y="114">/OE = GND</text><text class="s" x="222" y="134">VCC = 5 V</text>
+  <path class="w3" d="M330 90 L396 90"/><path class="w3" d="M330 110 L396 110"/><path class="w3" d="M330 130 L396 130"/>
+  <rect class="bx d2" x="396" y="30" width="140" height="150" rx="6"/><text class="t" x="426" y="56">MAX7219</text>
+  <text class="s" x="408" y="84">DIN · LOAD · CLK</text><text class="s" x="408" y="104">SEG A~G, DP</text><text class="s" x="408" y="124">DIG0 ~ DIG7</text><text class="s" x="408" y="152">ISET ─ 33 kΩ ─ 5 V</text>
+  <path class="w1" d="M536 90 L600 90"/><path class="w1" d="M536 124 L600 124"/>
+  <rect class="bx d1" x="600" y="40" width="146" height="130" rx="6"/><text class="t" x="610" y="66">8자리 7세그먼트</text>
+  <text class="s" x="610" y="94">공통 캐소드</text><text class="s" x="610" y="114">세그먼트: 전류 공급</text><text class="s" x="610" y="134">자리 공통: 전류 흡수</text>
+  <text class="s" x="548" y="82">8선</text><text class="s" x="548" y="116">8선</text>
+</svg><p class="capt">그림 1. 이 예제의 구성. MAX7219의 SEG 핀은 세그먼트 LED에 전류를 내보내고, DIG 핀은 선택된 자리의 공통 캐소드에서 전류를 받아들인다. 이 구조여서 <b>공통 캐소드</b> 표시기가 맞다(공통 애노드는 구동할 수 없다).</p></div>
+<div class="tablewrap"><table>
+<tr><th>신호</th><th>STM32 핀</th><th>Arduino 헤더</th><th>비고</th></tr>
+<tr><td class="m">DIN (MOSI)</td><td class="m">PA7</td><td class="m">D11</td><td>SPI1_MOSI, 74HCT244 통과</td></tr>
+<tr><td class="m">CLK (SCK)</td><td class="m">PA5</td><td class="m">D13</td><td>SPI1_SCK. 온보드 LD2와 같은 핀</td></tr>
+<tr><td class="m">LOAD (CS)</td><td class="m">PA4</td><td class="m">A2</td><td>GPIO 출력(<code>MAX_CS</code>). 소프트웨어가 직접 올리고 내린다</td></tr>
+<tr><td class="m">VCC</td><td colspan="3">5 V (MAX7219와 74HCT244)</td></tr>
+</table></div>
+<p>74HCT244가 필요한 이유는 입력 문턱이다. MAX7219가 5 V에서 입력 High로 인식하는 최소 전압이 3.3 V 가까이 높은 편이어서 STM32의 3.3 V 출력이 경계에 걸린다(수치는 데이터시트 확인 필요, 이 저장소에는 없다). 입력 문턱이 TTL 수준인 HCT 버퍼는 3.3 V를 High로 받고 5 V로 내보낸다. 코드에는 레벨 변환이 전혀 나타나지 않는다. 하드웨어만의 일이다.</p>
+</section>
+
+<section id="s2">
+<h2>2. MAX7219 동작: 프레임과 레지스터</h2>
+<h3>프레임과 반영 시점</h3>
+<p>MCU는 LOAD를 Low로 내리고, 16비트(바이트 2개)를 MSB부터 CLK에 맞춰 보낸 뒤, LOAD를 High로 올린다. 비트는 CLK 상승 에지마다 칩 안의 16비트 시프트 레지스터로 들어가고, <b>LOAD가 오르는 순간</b>에야 하위 8비트가 상위 8비트가 가리키는 레지스터에 복사된다. 전송 도중에는 표시가 바뀌지 않는다.</p>
+<div class="eq">LOAD ↓  →  [reg 8비트][data 8비트]를 MSB 먼저 시프트  →  LOAD ↑ : 레지스터에 반영
+예) 0x0C, 0x01 : 레지스터 0x0C(Shutdown)에 1 → 동작 시작</div>
+<h3>이 예제가 쓰는 레지스터</h3>
+<div class="tablewrap"><table>
+<tr><th>주소</th><th>이름</th><th>이 예제의 값</th><th>역할</th></tr>
+<tr><td class="m">0x01~0x08</td><td>Digit0~7</td><td>숫자·문자 코드</td><td>자리별 표시 데이터</td></tr>
+<tr><td class="m">0x09</td><td>Decode Mode</td><td class="m">0xFF</td><td>비트 n = 1이면 Digit n을 Code B 디코드(8자리 전부)</td></tr>
+<tr><td class="m">0x0A</td><td>Intensity</td><td class="m">0x04 (0~15)</td><td>밝기. 15 이하만 쓴다</td></tr>
+<tr><td class="m">0x0B</td><td>Scan Limit</td><td class="m">0x07</td><td>스캔할 자리 수 − 1. 7이면 8자리 전부</td></tr>
+<tr><td class="m">0x0C</td><td>Shutdown</td><td class="m">0 → 1</td><td>1이면 동작, 0이면 꺼짐(레지스터 값은 유지)</td></tr>
+<tr><td class="m">0x0F</td><td>Display Test</td><td class="m">0 (테스트 때만 1)</td><td>1이면 모든 세그먼트를 켠다</td></tr>
+<tr><td class="m">0x00</td><td>No-Op</td><td>쓰지 않음</td><td>캐스케이드에서 다른 칩에 아무 일도 시키지 않을 때 쓴다</td></tr>
+</table></div>
+<h3>Code B 디코드와 소수점</h3>
+<p>Decode Mode 비트가 1인 자리에서는 데이터의 하위 4비트를 세그먼트 패턴으로 바꿔 준다. 데이터 비트 7은 소수점 DP이다(1이면 켠다).</p>
+<div class="tablewrap"><table>
+<tr><th>데이터 하위 4비트</th><th>표시</th><th>데이터 하위 4비트</th><th>표시</th></tr>
+<tr><td class="m">0x00~0x09</td><td>숫자 0~9</td><td class="m">0x0C</td><td>H</td></tr>
+<tr><td class="m">0x0A</td><td>− (하이픈)</td><td class="m">0x0D</td><td>L</td></tr>
+<tr><td class="m">0x0B</td><td>E</td><td class="m">0x0E</td><td>P</td></tr>
+<tr><td class="m">0x0F</td><td>공백(꺼짐)</td><td class="m">비트 7</td><td>소수점 DP</td></tr>
+</table></div>
+<p>Code B가 표현하는 문자는 위 표뿐이다. 그래서 <code>seg_text()</code>는 <code>0-9 - E H L P</code>와 공백만 지원한다. 임의의 알파벳을 쓰려면 Decode를 끄고 세그먼트 A~G, DP 비트를 직접 써야 한다(실험 D).</p>
+<div class="box"><div class="label">전원 투입 직후</div>
+<p>칩은 셧다운 상태로 시작한다(데이터시트). 그래서 <code>max_init()</code>는 설정(Decode, Scan Limit, Intensity)과 표시 데이터를 모두 쓴 뒤 <b>마지막에</b> Shutdown = 1을 쓴다. 설정이 끝나기 전에 켜 두면 엉뚱한 값이 잠깐 보인다.</p></div>
+</section>
+
+<section id="s3">
+<h2>3. 직접 만져 보기: 숫자가 프레임이 되는 과정</h2>
+<p>숫자와 소수점 위치를 넣으면 <code>seg_show()</code>가 보낼 프레임 8개를 계산한다. <code>SEG_DIG0_LEFT = 1</code>(DIG0이 화면 왼쪽 끝)을 가정한다. 이 계산기는 코드의 계산을 따라 한 것이고, 실제 장치에서 측정한 값이 아니다.</p>
+<div class="box">
+  <p><label for="num">표시할 수(0 ~ 99999999)</label> <input id="num" type="number" min="0" max="99999999" value="12345678" style="width:11ch;font:inherit">
+  <label for="dp" style="margin-left:12px">소수점 자리(0 = 오른쪽 끝, 없음 = −1)</label> <select id="dp" style="font:inherit"></select></p>
+  <div class="tablewrap"><table id="frames"><thead><tr><th>보내는 순서</th><th>논리 위치(0 = 오른쪽 끝)</th><th>프레임 [reg][data]</th><th>의미</th></tr></thead><tbody></tbody></table></div>
+  <p id="note" style="color:var(--muted);font-size:14px;margin:0"></p>
+</div>
+<p>12345678을 넣으면 첫 프레임은 <code>[0x08][0x08]</code>이다. 논리 위치 0(오른쪽 끝)의 숫자 8을 Digit7 레지스터(주소 0x08)에 쓴다. 소수점을 4로 두면 논리 위치 4의 프레임에서 데이터가 <code>0x84</code>(숫자 4 + 비트 7)로 바뀐다. 값이 작으면 앞쪽 0이 공백(<code>0x0F</code>)으로 바뀌는 점도 본다.</p>
+</section>
+
+<section id="s4">
+<h2>4. 레지스터 분석: SPI1</h2>
+<h3>클럭과 핀</h3>
+<p>시스템 클럭은 HSI 8 MHz ÷ 2 × 16 = 64 MHz이고 APB2 분주는 1이므로 SPI1 클럭은 64 MHz이다. <code>BR[2:0] = 101</code>(÷64)로 SCK는 1 MHz이다. 16비트 프레임은 비트 시간 1 µs × 16 = 최소 16 µs이다. 자리 8개를 쓰면 프레임 8개이므로 최소 128 µs이다(HAL 호출과 CS 전환 시간 제외).</p>
+<p>PA5(SCK), PA7(MOSI)는 <code>GPIO_MODE_AF_PP</code>이고 PA4(LOAD)는 <code>GPIO_MODE_OUTPUT_PP</code>이다. 근거는 <code>stm32f1xx_hal_msp.c</code>의 <code>HAL_SPI_MspInit()</code>와 <code>MX_GPIO_Init()</code>이다. PA6(MISO)은 쓰지 않는다.</p>
+<h3>SPI_CR1 값</h3>
+<p><code>MX_SPI1_Init()</code>의 설정을 레지스터 비트로 옮기면 다음과 같다(코드에서 계산한 값, 실측 아님).</p>
+<div class="tablewrap"><table>
+<tr><th>비트</th><th>값</th><th>코드의 설정</th><th>의미</th></tr>
+<tr><td class="m">BIDIMODE</td><td class="m">1</td><td class="m">SPI_DIRECTION_1LINE</td><td>단선 양방향. MOSI 핀 하나로 데이터를 낸다</td></tr>
+<tr><td class="m">BIDIOE</td><td class="m">1</td><td>송신 때 HAL이 설정</td><td>단선 모드에서 출력 방향</td></tr>
+<tr><td class="m">DFF</td><td class="m">0</td><td class="m">SPI_DATASIZE_8BIT</td><td>프레임 8비트. 16비트는 8비트 두 개로 보낸다</td></tr>
+<tr><td class="m">SSM, SSI</td><td class="m">1, 1</td><td class="m">SPI_NSS_SOFT + 마스터</td><td>NSS 핀을 쓰지 않는다. CS는 GPIO(PA4)이다</td></tr>
+<tr><td class="m">BR</td><td class="m">101</td><td class="m">PRESCALER_64</td><td>÷64 = 1 MHz</td></tr>
+<tr><td class="m">MSTR</td><td class="m">1</td><td class="m">SPI_MODE_MASTER</td><td>마스터</td></tr>
+<tr><td class="m">CPOL, CPHA</td><td class="m">0, 0</td><td class="m">POLARITY_LOW, 1EDGE</td><td>모드 0: 유휴 Low, 첫 에지(상승)에 샘플</td></tr>
+<tr><td class="m">LSBFIRST</td><td class="m">0</td><td class="m">FIRSTBIT_MSB</td><td>MSB 먼저(MAX7219 요구)</td></tr>
+</table></div>
+<p>이 비트들을 모으면 <code>SPI_CR1 = 0xC36C</code>이다(BIDIMODE·BIDIOE = 0xC000, SSM·SSI = 0x0300, SPE = 0x0040, BR = 0x0028, MSTR = 0x0004). SPE는 첫 송신 때 HAL이 켠다. 비트 정의는 RM0008의 SPI 장(SPI_CR1)과 같다.</p>
+<div class="box"><div class="label">왜 단선인가</div>
+<p>MAX7219는 MISO가 없다. 단선 송신으로 두면 MISO 핀(PA6)을 쓰지 않아도 되고, 송신만 하므로 수신 데이터 레지스터에 쌓인 값을 읽지 않아 생기는 OVR(overrun) 오류도 없다. 이 선택의 이유가 예제 문서에 적혀 있지는 않으므로 이 설명은 SPI 개념설명의 단선 송신 설명을 따른 추정이다.</p></div>
+</section>
+
+<section id="s5">
+<h2>5. HAL이 대신 해 주는 일</h2>
+<h3><code>seg_write()</code> = CS Low → <code>HAL_SPI_Transmit(&amp;hspi1, frame, 2, 10)</code> → CS High</h3>
+<ol>
+  <li><code>CS_LOW()</code>: <code>HAL_GPIO_WritePin(GPIOA, GPIO_PIN_4, RESET)</code>. PA4가 Low가 되고 MAX7219가 프레임 수신을 시작한다.</li>
+  <li>HAL이 단선 방향이면 BIDIOE를 1로 둔다(<code>SPI_1LINE_TX</code>, <code>stm32f1xx_hal_spi.c</code>의 <code>HAL_SPI_Transmit</code>). SPE가 꺼져 있으면 켠다.</li>
+  <li>HAL은 <code>SPI_SR.TXE</code>(송신 버퍼 비었음)가 1일 때 <code>SPI_DR</code>에 바이트를 쓴다. 바이트 2개를 같은 방식으로 쓴다.</li>
+  <li>마지막 바이트까지 나가고 <code>SPI_SR.BSY</code>가 0이 될 때까지 기다린다. 함수는 그 뒤에야 돌아온다.</li>
+  <li><code>CS_HIGH()</code>: PA4가 High가 되는 이 순간 MAX7219가 레지스터에 반영한다.</li>
+</ol>
+<div class="box warn"><div class="label">순서가 중요하다</div>
+<p>HAL 함수가 돌아온 시점에는 마지막 비트가 이미 나간 뒤이다(BSY 확인 후). 그렇지 않았다면 CS를 너무 일찍 올려 마지막 비트가 잘렸을 것이다. 레지스터 직접 구현에서는 TXE만 보고 CS를 올리면 안 되고 BSY = 0을 확인해야 한다. 이 차이는 <a href="../07_SPI_Modes_BSY_Reg_c/">07_SPI_Modes_BSY_Reg_c</a>에서 다룬다.</p></div>
+</section>
+
+<section id="s6">
+<h2>6. 코드 읽기</h2>
+<div class="file">main.c — 프레임 쓰기와 위치 계산 (USER CODE 0)</div>
+<div class="codepair">
+<pre><code><span class="kw">#define</span> SEG_DIG0_LEFT  1
+
+<span class="kw">static void</span> seg_write(uint8_t reg, uint8_t val)
+{
+    uint8_t frame[2] = { reg, val };
+    CS_LOW();
+    HAL_SPI_Transmit(&amp;hspi1, frame, 2, 10);
+    CS_HIGH();   <span class="cm">// 이 상승 에지에서 반영</span>
+}
+
+<span class="kw">static void</span> seg_put(uint8_t pos, uint8_t code, uint8_t dp)
+{
+    uint8_t reg = SEG_DIG0_LEFT ? (8 - pos) : (pos + 1);
+    seg_write(reg, (code &amp; 0x0F) | (dp ? 0x80 : 0x00));
+}</code></pre>
+<ol><li><code>frame</code> 배열은 [레지스터][데이터] 순이다. 먼저 나간 바이트가 칩 시프트 레지스터에서 상위 8비트가 된다.</li><li><code>pos</code>는 논리 위치이다(0 = 오른쪽 끝 자리). 물리 자리 선 DIG0이 왼쪽 끝이면 <code>reg = 8 - pos</code>이고, 오른쪽 끝이면 <code>pos + 1</code>이다. 자리 순서가 뒤집혀 보이면 <code>SEG_DIG0_LEFT</code> 하나만 바꾼다.</li><li><code>(code &amp; 0x0F)</code>로 하위 4비트만 남기고, DP는 비트 7이다.</li></ol>
+</div>
+<div class="file">main.c — 숫자와 문자 표시</div>
+<div class="codepair">
+<pre><code><span class="kw">static void</span> seg_show(uint32_t value, <span class="kw">int</span> dp_pos)
+{
+    <span class="kw">for</span> (uint8_t p = 0; p &lt; 8; p++) {
+        uint8_t digit = value % 10u;
+        value /= 10u;
+        <span class="kw">if</span> (digit == 0 &amp;&amp; value == 0 &amp;&amp; p &gt; 0 &amp;&amp; p &gt; dp_pos)
+            digit = 0x0F;   <span class="cm">// 앞쪽 0 → 공백</span>
+        seg_put(p, digit, p == dp_pos);
+    }
+}</code></pre>
+<ol><li>가장 낮은 자리부터 10으로 나눈 나머지를 쓴다. 한 번 호출에 프레임 8개가 나간다.</li><li><code>value == 0</code>은 "남은 몫이 없다 = 이 자리가 최상위보다 위"라는 뜻이다. 그 위쪽은 공백으로 지운다.</li><li><code>p &gt; dp_pos</code> 조건은 소수점 자리까지는 0도 보이게 한다(예: 0.5처럼 소수점 앞 0).</li></ol>
+</div>
+<div class="file">main.c — 초기화 (<code>max_init()</code>)</div>
+<pre><code>seg_write(0x0F, 0x00);   <span class="cm">// Display Test 끔</span>
+seg_write(0x0C, 0x00);   <span class="cm">// 셧다운</span>
+seg_write(0x09, 0xFF);   <span class="cm">// Decode: 8자리 모두 Code B</span>
+seg_write(0x0B, 0x07);   <span class="cm">// Scan Limit: 8자리</span>
+seg_write(0x0A, 0x04);   <span class="cm">// 밝기 4/15</span>
+seg_text("        ");     <span class="cm">// 전부 지움</span>
+seg_write(0x0C, 0x01);   <span class="cm">// 동작 시작</span></code></pre>
+<div class="file">main.c — 메인 루프 (USER CODE 3): 데모 순서</div>
+<ol>
+  <li>카운트업: <code>for (n = 0; n &lt;= 9999; n += 111) seg_show(n, -1); HAL_Delay(15);</code></li>
+  <li>소수점: <code>seg_show(12345678, 4)</code>이 1234.5678로 보인다.</li>
+  <li>문자: <code>seg_text("  HELP  ")</code>, <code>seg_text("--------")</code>.</li>
+  <li>밝기 페이드: 88888888을 표시하고 Intensity(<code>0x0A</code>)를 0에서 15까지, 다시 0까지 바꾼다. 끝나면 4로 되돌린다.</li>
+  <li>UART2로 <code>animation cycle done</code>을 찍는다.</li>
+</ol>
+<h3>ISR과 HAL 콜백</h3>
+<p>이 예제는 인터럽트를 쓰지 않는다. <code>HAL_SPI_Transmit</code>은 블로킹 폴링이고, ISR과 HAL 콜백(<code>HAL_SPI_TxCpltCallback</code> 등)은 호출되지 않는다.</p>
+</section>
+
+<section id="s7">
+<h2>7. 실험</h2>
+<h3>실험 A. 기본 동작 확인</h3>
+<p>빌드·실행하면 전 세그먼트가 0.5초 켜진 뒤 12345678이 보이고, 카운트업 → 1234.5678 → HELP → 밝기 페이드 순으로 돈다. UART2(115200)에 한 바퀴마다 <code>animation cycle done</code>이 찍힌다.</p>
+<h3>실험 B. 자리 방향 바꾸기</h3>
+<p><code>SEG_DIG0_LEFT</code>를 0으로 바꿔 다시 올린다. 12345678이 거꾸로(87654321) 보이면 DIG0이 왼쪽인 배선이다. 바른 쪽을 골라 둔다.</p>
+<h3>실험 C. Scan Limit 줄이기</h3>
+<p><code>0x0B</code>를 7 대신 3으로 쓴다. 자리 4개(Digit0~3)만 스캔되고 나머지는 꺼진다. 스캔 자리가 줄면 켜 있는 시간 비율이 커져 같은 Intensity에서 더 밝아 보인다(데이터시트의 설명, 실측하지 않음).</p>
+<h3>실험 D. Decode를 끄고 세그먼트 직접 제어</h3>
+<p><code>seg_write(0x09, 0x00)</code> 뒤 Digit 레지스터에 세그먼트 비트를 직접 쓴다. 비트 7이 DP이고 6~0이 A~G이다(데이터시트의 비트 순서, 쓰기 전 확인). 이러면 Code B에 없는 글자(A, C, F 등)도 쓸 수 있다.</p>
+<h3>실험 E. 프레임 도중에 CS 올려 보기</h3>
+<p>바이트 하나만 보내고 CS를 올려 본다. MAX7219는 16비트가 채워지지 않은 상태로 반영하므로 엉뚱한 레지스터가 바뀔 수 있다. "프레임 길이 = 정확히 16비트, 반영은 CS 상승 에지"가 왜 규칙인지 눈으로 본다.</p>
+</section>
+
+<section id="s8">
+<h2>8. 트러블슈팅</h2>
+<div class="tablewrap"><table>
+<tr><th>증상</th><th>원인</th><th>확인 방법</th></tr>
+<tr><td>아무것도 켜지지 않는다</td><td>Shutdown이 0이거나 Scan Limit 부족</td><td><code>max_init()</code> 끝에서 <code>0x0C = 1</code>을 쓰는지, <code>0x0B = 7</code>인지 본다</td></tr>
+<tr><td>Proteus에서 반응이 없다</td><td><b>가변저항이 LOAD 선(PA4)에 물려 있다.</b> 회로에서 AD2 단자가 PA4이므로, AD2에 가변저항이 연결되어 있으면 전압 분배가 LOAD 신호를 눌러 버린다</td><td>LOAD 핀에 프로브를 붙여 파형이 0 V ↔ 5 V로 크게 움직이는지 본다. AD2 연결을 제거하면 정상 동작했다</td></tr>
+<tr><td>숫자가 좌우로 뒤집혀 보인다</td><td>DIG0 배선 방향과 <code>SEG_DIG0_LEFT</code>가 반대</td><td>실험 B</td></tr>
+<tr><td>패턴이 반전되거나 어둡다</td><td>공통 애노드 표시기를 쓴 경우</td><td>MAX7219는 공통 캐소드 전용이다. 공통 캐소드 표시기로 바꾼다</td></tr>
+<tr><td>실제 보드에서 깜박이거나 값이 가끔 틀린다</td><td>3.3 V 신호의 문턱 문제, 긴 배선</td><td>74HCT244 같은 레벨 변환을 거치고, 선을 짧게 한다</td></tr>
+<tr><td>밝기가 이상하다</td><td>ISET 저항 값이 세그먼트 전류를 정한다</td><td>R1(33 kΩ)과 표시기 사양을 데이터시트의 ISET 표와 맞춘다(이 저장소에 데이터시트 없음)</td></tr>
+</table></div>
+<div class="box warn"><div class="label">Arduino 헤더의 A2 = PA4</div>
+<p>Nucleo의 Arduino 아날로그 헤더 A2가 PA4이다. 보드에 아날로그 센서나 가변저항을 A2에 달아 둔 채 이 예제를 돌리면 위 Proteus 사례와 같은 일이 생긴다. LOAD 선(PA4)에는 다른 회로를 연결하지 않는다.</p></div>
+</section>
+
+<section id="s9">
+<h2>9. 확인 문제</h2>
+<details><summary><b>문제 1.</b> 레지스터 0x0A(Intensity)에 밝기 15를 쓰는 프레임 두 바이트는?</summary>
+<div class="ans"><p><code>0x0A</code>, <code>0x0F</code> 순서로 보낸다. 첫 바이트가 레지스터 주소, 둘째 바이트가 데이터이다. CS가 오르는 순간 반영된다.</p></div></details>
+<details><summary><b>문제 2.</b> 이 예제에서 <code>seg_show(305, -1)</code>을 호출하면 화면에는 무엇이 보이고, 앞쪽 자리는 어떻게 되는가?</summary>
+<div class="ans"><p>오른쪽에서부터 5, 0, 3이 나온다. 3 위쪽 자리는 몫이 0이므로 공백(<code>0x0F</code>)으로 쓴다. 가운데 0은 몫이 아직 남아 있어(<code>value != 0</code>) 지워지지 않는다. 화면은 "     305"이다.</p></div></details>
+<details><summary><b>문제 3.</b> <code>seg_show(12345678, 4)</code>에서 소수점이 붙는 프레임의 데이터 바이트와 보이는 모양은?</summary>
+<div class="ans"><p>논리 위치 4의 숫자는 4이다. 데이터는 <code>0x04 | 0x80 = 0x84</code>이다. 화면은 1234.5678이다.</p></div></details>
+<details><summary><b>문제 4.</b> 시스템 클럭 64 MHz, ÷64일 때 프레임 한 개와 8자리 갱신에 최소 몇 µs가 걸리는가?</summary>
+<div class="ans"><p>SCK = 64 MHz ÷ 64 = 1 MHz이므로 16비트 = 16 µs, 8프레임 = 128 µs이다. HAL 호출과 GPIO 전환 시간은 더해지지 않은 하한값이다.</p></div></details>
+<details><summary><b>문제 5.</b> 공통 애노드 7세그먼트를 이 회로에 꽂으면 안 되는 이유는?</summary>
+<div class="ans"><p>MAX7219의 SEG 핀은 전류를 내보내고 DIG 핀은 전류를 받아들이는 구조이다. 공통 애노드는 공통선에서 전류를 공급받아 세그먼트 선으로 내보내는 구조여서 전류 방향이 맞지 않는다.</p></div></details>
+<details><summary><b>문제 6.</b> 레지스터 쓰기로 CS를 올리기 전에 <code>SPI_SR.BSY</code>를 확인해야 하는 이유는?</summary>
+<div class="ans"><p>TXE는 송신 버퍼가 비었다는 뜻일 뿐, 시프트 레지스터에서 마지막 비트가 나갔다는 뜻이 아니다. CS를 너무 일찍 올리면 마지막 비트가 나가기 전에 MAX7219가 반영해 값이 틀린다. HAL은 BSY = 0이 된 뒤 돌아오므로 이 문제가 없다.</p></div></details>
+<details><summary><b>문제 7.</b> Proteus에서 DIN·CLK는 정상인데 표시가 없다. LOAD 핀의 파형이 0 V ↔ 5 V로 크게 움직이지 않을 때 의심할 것은?</summary>
+<div class="ans"><p>PA4(LOAD)에 연결된 다른 회로이다. 이 예제의 사례에서는 AD2(= PA4)에 연결된 가변저항이 원인이었다.</p></div></details>
+</section>
+
+<section>
+  <h2>정리</h2>
+  <ul>
+    <li>MAX7219는 16비트 프레임 <code>[reg][data]</code>를 CS(LOAD) 상승 에지에서 반영한다. 한 호출에 CS Low → 바이트 2개 → CS High이다.</li>
+    <li>초기화 순서는 설정(Decode 0xFF, Scan Limit 7, 밝기)과 표시 데이터를 먼저 쓰고 Shutdown = 1을 마지막에 쓴다.</li>
+    <li>Code B에서 하위 4비트는 0~9, −, E, H, L, P, 공백이고 비트 7은 소수점이다. 앞쪽 0은 공백(<code>0x0F</code>)으로 지운다.</li>
+    <li>SPI1은 단선 송신, ÷64(1 MHz), 모드 0, MSB 먼저이다. 프레임 8개 갱신은 최소 128 µs이다.</li>
+    <li>MAX7219는 공통 캐소드용이고, 3.3 V → 5 V는 74HCT244 같은 버퍼가 맡는다. LOAD 선(PA4)에 다른 회로를 연결하지 않는다.</li>
+  </ul>
+  <div class="box ok"><div class="label">다음 예제로</div>
+  <p><a href="../07_SPI_Modes_BSY_Reg_c/">07_SPI_Modes_BSY_Reg_c</a>는 SPI 모드(CPOL/CPHA)와 BSY·TXE 플래그를 레지스터 단위로 본다.</p>
+  <div class="tablewrap"><table>
+  <tr><th>예제</th><th>장치</th><th>SPI 방향</th><th>새로 배우는 것</th></tr>
+  <tr><td class="m"><b>06_SPI_MAX7219 (이 예제설명)</b></td><td>MAX7219 + 7세그</td><td>단선 송신</td><td>16비트 프레임, CS 상승 에지 반영, Code B</td></tr>
+  <tr><td class="m"><a href="../03_SPI_OLED_SSD1306_c/">03_SPI_OLED_SSD1306_c</a></td><td>SSD1306 OLED</td><td>단선 송신</td><td>D/C 핀, 프레임버퍼 전송</td></tr>
+  <tr><td class="m"><a href="../05_SPI_Flash_W25Qxx_c/">05_SPI_Flash_W25Qxx_c</a></td><td>W25Qxx Flash</td><td>전이중</td><td>CS 한 구간 = 명령 하나</td></tr>
+  </table></div></div>
+  <div class="nextprev"><a href="../05_SPI_Flash_W25Qxx_c/">← 05_SPI_Flash_W25Qxx_c</a><a href="../07_SPI_Modes_BSY_Reg_c/">07_SPI_Modes_BSY_Reg_c →</a></div>
+  <footer>근거 파일: 이 폴더(<code>Examples/05_SPI_Communication/06_SPI_MAX7219</code>)의 <code>Core/Src/main.c</code>, <code>Core/Src/stm32f1xx_hal_msp.c</code>, <code>SPI_MAX7219.ioc</code>, <code>README.md</code>, Proteus 회로(<code>STM32F103R_ArduinoPinmap.pdsprj</code>), HAL 드라이버 <code>stm32f1xx_hal_spi.c</code>(<code>HAL_SPI_Transmit</code>). MAX7219 레지스터·Code B·전기적 특성은 데이터시트 내용으로, 저장소에 데이터시트가 없어 직접 대조하지 못했다. SPI_CR1 값 0xC36C는 코드 설정에서 계산한 값이다.</footer>
+</section>
+</div>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  function hx(v){return '0x'+(v<16?'0':'')+v.toString(16).toUpperCase()}
+  var dpSel=$('dp'), i, o;
+  o=document.createElement('option'); o.value='-1'; o.textContent='없음'; dpSel.appendChild(o);
+  for(i=0;i<8;i++){o=document.createElement('option'); o.value=String(i); o.textContent=String(i); dpSel.appendChild(o);}
+  function render(){
+    var n=Math.floor(Number($('num').value)); if(!(n>=0)) n=0; if(n>99999999) n=99999999;
+    var dp=Number(dpSel.value), tb=document.querySelector('#frames tbody'), rows=[], p, d, reg, data, txt;
+    while(tb.firstChild) tb.removeChild(tb.firstChild);
+    var v=n;
+    for(p=0;p<8;p++){
+      d=v%10; v=Math.floor(v/10);
+      if(d===0 && v===0 && p>0 && p>dp) d=15;
+      reg=8-p; data=d|(p===dp?0x80:0);
+      txt=(d===15?'공백':String(d))+(p===dp?' + 소수점':'')+' → Digit'+(reg-1)+' (화면 왼쪽에서 '+(reg)+'번째)';
+      var tr=document.createElement('tr'), cells=[String(p+1), String(p), '['+hx(reg)+']['+hx(data)+']', txt], c, td;
+      for(c=0;c<4;c++){td=document.createElement('td'); if(c===2) td.className='m'; td.textContent=cells[c]; tr.appendChild(td);}
+      tb.appendChild(tr);
+    }
+    $('note').textContent='한 번 호출(seg_show)에 프레임 8개, SCK 1 MHz에서 최소 128 µs. 각 프레임은 CS Low → 바이트 2개 → CS High이다.';
+  }
+  $('num').addEventListener('input',render); dpSel.addEventListener('change',render); render();
+})();
+</script>
+
+</body>
+</html>

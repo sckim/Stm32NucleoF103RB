@@ -23,4 +23,4 @@ PA5→PB13(SCK), PA7→PB15(MOSI), PB14→PA6(MISO), PA4(마스터 CS)→PB12(�
 
 ## 관련 예제
 
-`05_SPI_Communication/01_SPI_Loopback_c`, `05_SPI_Communication/02_SPI_DMA_Fullduplex_c`, `12_Advanced_Topics/03_I2C_Slave_Loopback_c`.
+`05_SPI_Communication/01_SPI_Loopback`, `05_SPI_Communication/02_SPI_DMA_Fullduplex_c`, `12_Advanced_Topics/03_I2C_Slave_Loopback_c`.

@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>01_SPI_Loopback 예제설명</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+
+/* Layout: 한 열 예제설명(최대 860px) — 문제 → 배선 → 전이중 동작 → 계산기 → 레지스터 → HAL → 코드 → 실험 → 트러블슈팅 → 문제 순서.
+   색 고정: 송신/쓴 값=파랑(c0), 강조/LED=주황(c1), 수신/읽은 값=청록(c2), 외부 입력=보라(c3). (다른 예제설명과 같은 기본 토큰) */
+:root{
+  --bg:#F2F5F7; --surface:#FFFFFF; --surface2:#E7ECF0; --fg:#14222C; --muted:#52636F; --line:#CBD5DC;
+  --c0:#1D4ED8; --c0-soft:#DCE6FB; --c1:#C2410C; --c1-soft:#FDE6DA; --c2:#0F766E; --c2-soft:#D5F0EC; --c3:#7E22CE; --c3-soft:#EEDFFB;
+  --code-bg:#0F1B24; --code-fg:#D7E3EA; --code-cmt:#7F95A3; --code-kw:#8CC7F5; --code-hl:#F3B27A;
+  --warn:#9A3412; --warn-bg:#FFF1E6; --ok:#166534; --ok-bg:#E4F5EA;
+  --font-body:"Noto Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,Consolas,"Courier New",monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E171E; --surface:#16232C; --surface2:#1E2F3A; --fg:#E4ECF1; --muted:#9BB0BC; --line:#2F4350;
+  --c0:#7AA2F7; --c0-soft:#1A2A4A; --c1:#FB923C; --c1-soft:#3A2416; --c2:#2DD4BF; --c2-soft:#10332F; --c3:#C79BF5; --c3-soft:#2E1F44;
+  --code-bg:#0A1319; --code-fg:#D7E3EA; --code-cmt:#7F95A3; --code-kw:#8CC7F5; --code-hl:#F3B27A;
+  --warn:#FDBA74; --warn-bg:#3A2416; --ok:#86EFAC; --ok-bg:#12301D; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E171E; --surface:#16232C; --surface2:#1E2F3A; --fg:#E4ECF1; --muted:#9BB0BC; --line:#2F4350;
+  --c0:#7AA2F7; --c0-soft:#1A2A4A; --c1:#FB923C; --c1-soft:#3A2416; --c2:#2DD4BF; --c2-soft:#10332F; --c3:#C79BF5; --c3-soft:#2E1F44;
+  --code-bg:#0A1319; --code-fg:#D7E3EA; --code-cmt:#7F95A3; --code-kw:#8CC7F5; --code-hl:#F3B27A;
+  --warn:#FDBA74; --warn-bg:#3A2416; --ok:#86EFAC; --ok-bg:#12301D; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:16px;line-height:1.75;margin:0;
+  padding-block:0 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:860px;margin:0 auto}
+header{padding-block:40px 8px}
+.kicker{font-family:var(--font-mono);font-size:13px;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.25;margin:8px 0 12px;text-wrap:balance;font-weight:700}
+.lead{color:var(--muted);margin:0;max-width:62ch}
+nav.toc{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0 0;padding:0;list-style:none}
+nav.toc a{display:block;padding:6px 12px;border:1px solid var(--line);border-radius:6px;color:var(--fg);text-decoration:none;font-size:14px;background:var(--surface)}
+nav.toc a:hover,nav.toc a:focus-visible{border-color:var(--c0);outline:2px solid var(--c0);outline-offset:1px}
+section{margin-top:56px}
+h2{font-size:24px;line-height:1.35;margin:0 0 12px;text-wrap:balance;font-weight:700}
+h3{font-size:18px;margin:28px 0 8px;font-weight:700}
+p{margin:0 0 14px;max-width:68ch}
+ul,ol{margin:0 0 14px;padding-left:22px;max-width:68ch}
+li{margin-bottom:4px}
+code{font-family:var(--font-mono);font-size:.9em;background:var(--surface2);padding:1px 6px;border-radius:4px}
+a{color:var(--c0)}
+.k0{color:var(--c0);font-weight:700} .k1{color:var(--c1);font-weight:700} .k2{color:var(--c2);font-weight:700} .k3{color:var(--c3);font-weight:700}
+.box{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:16px 18px;margin:16px 0}
+.box.warn{background:var(--warn-bg);border-color:var(--warn)} .box.ok{background:var(--ok-bg);border-color:var(--ok)}
+.box > :last-child{margin-bottom:0}
+.label{font-family:var(--font-mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.tablewrap{overflow-x:auto;margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--surface)}
+th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}
+th{background:var(--surface2);font-weight:700;white-space:nowrap}
+td.m,th.m{font-family:var(--font-mono);font-size:13.5px}
+td.n{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+
+/* diagrams */
+.diag{max-width:760px;margin:18px auto}
+.diag svg{display:block;width:100%;height:auto}
+.diag .bx{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+.diag .bx.d0{stroke:var(--c0);fill:var(--c0-soft)} .diag .bx.d1{stroke:var(--c1);fill:var(--c1-soft)} .diag .bx.d2{stroke:var(--c2);fill:var(--c2-soft)} .diag .bx.d3{stroke:var(--c3);fill:var(--c3-soft)}
+.diag .bx.ack{fill:var(--ok-bg);stroke:var(--ok)} .diag .bx.nack{fill:var(--warn-bg);stroke:var(--warn)}
+.diag .t{font-family:var(--font-body);font-size:13px;fill:var(--fg)}
+.diag .s{font-family:var(--font-mono);font-size:11px;fill:var(--muted)}
+.diag .w{stroke:var(--muted);stroke-width:1.6;fill:none}
+.diag .w0{stroke:var(--c0);stroke-width:1.8;fill:none} .diag .w1{stroke:var(--c1);stroke-width:1.8;fill:none}
+.diag .w2{stroke:var(--c2);stroke-width:1.8;fill:none} .diag .w3{stroke:var(--c3);stroke-width:1.8;fill:none}
+.diag .led{fill:var(--c1-soft);stroke:var(--c1);stroke-width:1.6}
+.diag .ah{fill:var(--muted)}
+.capt{font-size:14px;color:var(--muted);margin:6px 2px 14px}
+
+/* 회로 연결도(.schem): 색은 토큰만 사용 — 선 fg, SCL c0, SDA c1, 3.3V c2, GND muted */
+.schem{max-width:860px;margin:18px auto}
+.schem svg{display:block;width:100%;height:auto}
+.schem figcaption{font-size:14px;color:var(--muted);margin:6px 2px 14px}
+.schem .bd{fill:var(--surface2);stroke:var(--fg);stroke-width:1.6}
+.schem .rs{fill:var(--surface);stroke:var(--fg);stroke-width:1.5}
+.schem .ld{fill:var(--c1-soft);stroke:var(--fg);stroke-width:1.5;stroke-linejoin:round}
+.schem .ln{stroke:var(--fg);stroke-width:1.6;fill:none}
+.schem .ar{stroke:var(--fg);stroke-width:1.1;fill:none}
+.schem .sc{stroke:var(--c0);stroke-width:2;fill:none} .schem .sd{stroke:var(--c1);stroke-width:2;fill:none}
+.schem .pw{stroke:var(--c2);stroke-width:1.8;fill:none} .schem .gd{stroke:var(--muted);stroke-width:1.8;fill:none}
+.schem .dsc{fill:var(--c0)} .schem .dsd{fill:var(--c1)} .schem .dpw{fill:var(--c2)}
+.schem text{font-family:var(--font-mono);font-size:12px;fill:var(--fg)}
+.schem .tt{font-family:var(--font-body);font-size:14px;font-weight:700}
+.schem .tl{font-size:13px} .schem .tn{fill:var(--muted)} .schem .tm{fill:var(--muted)}
+.schem .tp{fill:var(--c2);font-weight:600} .schem .tsc{fill:var(--c0);font-weight:600} .schem .tsd{fill:var(--c1);font-weight:600}
+
+/* flow */
+.flow{list-style:none;padding:0;margin:16px 0;display:grid;gap:0;max-width:none}
+.flow li{display:grid;grid-template-columns:34px 1fr;gap:12px;margin:0;padding:0 0 14px;position:relative}
+.flow li:not(:last-child)::before{content:"";position:absolute;left:16px;top:34px;bottom:0;width:2px;background:var(--line)}
+.flow .n{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-family:var(--font-mono);font-size:14px;font-weight:600;background:var(--surface2);border:2px solid var(--line)}
+.flow li.hw .n{border-color:var(--c3);color:var(--c3)} .flow li.sw .n{border-color:var(--c0);color:var(--c0)}
+.flow .tx{min-width:0} .flow .tx b{display:block}
+.flow .tx span{color:var(--muted);font-size:14.5px}
+
+/* bit map */
+.bits{display:flex;margin:14px 0;font-family:var(--font-mono);font-size:13px;text-align:center}
+.bits div{flex:1;border:2px solid var(--line);padding:8px 2px;background:var(--surface);min-width:0;margin-left:-2px}
+.bits div:first-child{margin-left:0}
+.bits .b0{border-color:var(--c0);background:var(--c0-soft);position:relative;z-index:1}
+.bits .b3{border-color:var(--c3);background:var(--c3-soft);position:relative;z-index:1}
+.bits small{display:block;color:var(--muted);font-size:11.5px}
+.eq{font-family:var(--font-mono);font-size:14.5px;background:var(--surface2);border-left:4px solid var(--c0);padding:10px 14px;margin:14px 0;overflow-x:auto;white-space:pre-wrap}
+
+/* simulator */
+.sim{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:18px;margin:16px 0}
+.subhead{font-weight:700;margin:18px 0 6px;padding-top:14px;border-top:1px dashed var(--line)}
+.subhead:first-child{margin-top:0;padding-top:0;border-top:0}
+.regs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}
+.stat{border:1px solid var(--line);border-radius:6px;padding:6px 10px;background:var(--bg);min-width:0}
+.stat .k{font-size:12px;color:var(--muted);font-family:var(--font-mono)}
+.stat .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.3;overflow-wrap:anywhere;font-family:var(--font-mono)}
+.stat .v.sm{font-size:15px}
+.stat.good{border-color:var(--ok);background:var(--ok-bg)} .stat.good .v{color:var(--ok)}
+.stat.bad{border-color:var(--warn);background:var(--warn-bg)} .stat.bad .v{color:var(--warn)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+button,select,input{font-family:inherit}
+button{font-size:15px;font-weight:700;padding:9px 14px;border-radius:6px;border:2px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;min-height:44px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+button.hw{border-color:var(--c3);color:var(--c3)} button.hw:hover{background:var(--c3-soft)}
+button.sw{border-color:var(--c0);color:var(--c0)} button.sw:hover{background:var(--c0-soft)}
+button.plain:hover{background:var(--surface2)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 16px;margin:10px 0}
+.ctl label{display:block;font-size:14px;color:var(--muted)}
+.ctl label b{font-family:var(--font-mono);color:var(--fg);font-weight:600}
+.chk{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;min-height:40px}
+.chk label{display:inline-flex;align-items:center;gap:6px;color:var(--fg);font-family:var(--font-mono);font-size:14px}
+.chk input{width:18px;height:18px}
+.uart{font-family:var(--font-mono);font-size:13px;background:var(--code-bg);color:var(--code-fg);border-radius:6px;padding:10px 12px;white-space:pre;overflow:auto;margin:8px 0 0;min-height:2.6em;max-height:15em}
+
+/* pins + LEDs */
+.pins{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:12px 0}
+.pin{border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:6px 2px 8px;text-align:center;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px}
+.pin .nm{font-family:var(--font-mono);font-size:12px;color:var(--muted)}
+.pin button.bit{min-height:44px;width:100%;max-width:52px;padding:4px 0;font-family:var(--font-mono);font-size:18px;border-width:2px}
+.pin button.bit.one{border-color:var(--c0);color:var(--c0);background:var(--surface)}
+.pin button.bit.zero{border-color:var(--c0);background:var(--c0);color:var(--surface)}
+.pin .led{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);background:var(--surface2)}
+.pin .led.on{background:var(--c1);border-color:var(--c1);box-shadow:0 0 12px var(--c1)}
+.pin .lv{font-family:var(--font-mono);font-size:11.5px;color:var(--muted);line-height:1.3;min-height:2.6em}
+.pin .lv.ext{color:var(--c3);font-weight:600}
+.pin label.ex{display:flex;flex-direction:column;align-items:center;font-size:10.5px;color:var(--c3);line-height:1.2;gap:2px}
+.pin label.ex input{width:20px;height:20px;margin:0}
+@media (max-width:480px){.pin button.bit{font-size:15px}.pin .lv{font-size:10px}}
+
+/* frame chips */
+.frame{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 10px;font-family:var(--font-mono);font-size:13px}
+.frame span{border:1.5px solid var(--line);border-radius:5px;padding:3px 8px;background:var(--bg)}
+.frame span.ad{border-color:var(--c3);background:var(--c3-soft)}
+.frame span.dw{border-color:var(--c0);background:var(--c0-soft)}
+.frame span.dr{border-color:var(--c2);background:var(--c2-soft)}
+.frame span.ak{border-color:var(--ok);background:var(--ok-bg);color:var(--ok)}
+.frame span.nk{border-color:var(--warn);background:var(--warn-bg);color:var(--warn)}
+.frame span.sk{border-style:dashed;color:var(--muted)}
+.frame .who{font-size:10px;color:var(--muted);margin-left:4px}
+
+/* waveform */
+.wave{margin:12px 0;overflow-x:auto}
+.wave svg{display:block;width:100%;min-width:560px;height:auto;background:var(--bg);border:1px solid var(--line);border-radius:6px}
+.wave .scl{stroke:var(--fg);stroke-width:1.6;fill:none}
+.wave .sda{stroke:var(--c0);stroke-width:1.8;fill:none}
+.wave .ack{fill:var(--ok-bg);stroke:var(--ok);stroke-width:1}
+.wave .nack{fill:var(--warn-bg);stroke:var(--warn);stroke-width:1}
+.wave .gd{stroke:var(--line);stroke-width:1;stroke-dasharray:3 3;fill:none}
+.wave .mk{fill:var(--c1)}
+.wave text{font-family:var(--font-mono);font-size:10.5px;fill:var(--muted)}
+.wave text.tt{font-family:var(--font-mono);font-size:11.5px;fill:var(--fg);font-weight:600}
+.wave text.tw{fill:var(--c0)} .wave text.tr{fill:var(--c2)} .wave text.tu{fill:var(--c1)}
+
+/* code */
+pre{background:var(--code-bg);color:var(--code-fg);border-radius:8px;padding:14px 16px;overflow-x:auto;margin:0;font-family:var(--font-mono);font-size:13.5px;line-height:1.7;tab-size:2}
+pre code{background:none;padding:0;font-size:inherit;color:inherit}
+.cm{color:var(--code-cmt)} .kw{color:var(--code-kw)} .hl{color:var(--code-hl)}
+.codepair{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;margin:14px 0;align-items:start}
+@media (max-width:760px){.codepair{grid-template-columns:minmax(0,1fr)}}
+.codepair ol{margin:0;padding-left:20px;font-size:15px} .codepair li{margin-bottom:8px}
+.file{font-family:var(--font-mono);font-size:12.5px;color:var(--muted);margin:18px 0 6px}
+
+/* cards */
+.cards2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:16px 0}
+.mode{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:14px 16px;min-width:0}
+.mode.isr{border:2px solid var(--c3)} .mode.cb{border:2px solid var(--c0)}
+.mode b{display:block;margin-bottom:2px}
+.mode .reg{font-family:var(--font-mono);font-size:12.5px;color:var(--muted);display:block;margin-bottom:8px}
+.mode p{font-size:14.5px;margin:0 0 6px}
+
+/* quiz */
+details{border:1px solid var(--line);border-radius:8px;background:var(--surface);margin:10px 0;padding:0}
+summary{cursor:pointer;padding:12px 16px;font-weight:500;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"▸ ";color:var(--c0)} details[open] summary::before{content:"▾ "}
+summary:focus-visible{outline:3px solid var(--fg);outline-offset:-3px;border-radius:8px}
+details .ans{padding:0 16px 14px;color:var(--fg)} details .ans p{margin-bottom:8px}
+.nextprev{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:18px 0 0}
+.nextprev a{border:1px solid var(--line);border-radius:8px;padding:8px 14px;text-decoration:none;color:var(--c0);background:var(--surface)}
+footer{margin-top:64px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="kicker">STM32 Nucleo-F103RB · SPI · 예제설명 · <a href="../05_SPI_Communication%20개념설명.html" style="color:inherit">↑ 05_SPI 개념설명</a></div>
+  <h1>SPI 루프백: MOSI를 MISO에 이어 마스터 혼자 시험한다</h1>
+  <p class="lead">루프백(loopback)은 송신선 MOSI를 수신선 MISO에 직접 이어 슬레이브 없이 마스터만으로 전이중(full duplex) 전송을 확인하는 시험 방법이다. 이 예제는 256바이트를 보내면서 동시에 받아 보낸 값과 받은 값을 비교하고, 클럭 분주비를 /256, /64, /16, /4로 바꿔 가며 전송 시간을 DWT(Data Watchpoint and Trace) 사이클 카운터로 잰다. 이 설명은 전이중 한 바이트의 흐름, 분주비와 SCK의 관계, SPI1 레지스터 설정을 차례로 보고, HAL 폴링으로 쓴 <code>01_SPI_Loopback</code>의 코드를 읽는다.</p>
+  <nav class="toc" aria-label="목차">
+    <a href="#s1">1. 문제</a><a href="#wiring">회로 연결도</a><a href="#s2">2. 전이중 한 바이트</a><a href="#s3">3. 직접 계산해 보기</a><a href="#s4">4. 레지스터 분석</a><a href="#s5">5. HAL이 해 주는 일</a><a href="#s6">6. 코드 읽기</a><a href="#s7">7. 실험</a><a href="#s8">8. 트러블슈팅</a><a href="#s9">9. 확인 문제</a>
+  </nav>
+</header>
+
+<section id="s1">
+<h2>1. 문제: 슬레이브 없이 SPI가 되는지 어떻게 아는가</h2>
+<p>SPI 장치(OLED, Flash, 센서)를 처음 연결할 때 화면이 안 켜지거나 응답이 없으면 원인이 둘로 갈린다. MCU 쪽 SPI 설정이 틀렸거나, 장치와의 배선·프로토콜이 틀렸다. 이 둘을 한꺼번에 의심하면 찾기 어렵다. MOSI와 MISO를 마스터 보드 위에서 직접 이으면 장치를 빼고 <b>MCU의 SPI 블록과 핀, 클럭만</b> 시험할 수 있다. 이것이 루프백이다.</p>
+<ul>
+  <li>SPI 전이중에서 "보낸 비트와 받은 비트가 같은 클럭에 교환된다"는 것을 루프백 결과로 설명할 수 있다(2장).</li>
+  <li>분주비 <code>BR[2:0]</code>와 SCK, 바이트당 시간, 256바이트 전송 시간의 관계를 계산할 수 있다(3장).</li>
+  <li>SPI1 설정을 <code>SPI_CR1</code> 비트 값으로 옮길 수 있다(4장).</li>
+  <li>루프백이 <b>잡아 주는 오류</b>(배선 끊김, 핀 모드, 클럭 미공급)와 <b>못 잡는 오류</b>(CPOL/CPHA 불일치, 슬레이브 쪽 문제)를 구분한다(7장 실험 E).</li>
+  <li>측정값이 이론 한계를 넘으면 계측이나 환경을 의심해야 한다는 점을 안다(8장).</li>
+</ul>
+<div class="box"><div class="label">이 예제의 위치</div>
+<p>05_SPI_Communication 그룹의 첫 번째 예제이고 계층은 <b>HAL</b>이다. 다음 예제 <a href="../02_SPI_DMA_Fullduplex_c/">02_SPI_DMA_Fullduplex_c</a>는 같은 전이중을 DMA로 옮긴다. 개념은 <a href="../05_SPI_Communication%20개념설명.html">05_SPI 개념설명</a>의 2장, 4장, 7장에 있다.</p></div>
+<div class="box warn"><div class="label">근거 범위와 확인 못한 것</div>
+<p>SPI 레지스터와 핀 모드는 RM0008과 이 폴더의 코드(<code>main.c</code>, <code>stm32f1xx_hal_msp.c</code>)를 근거로 한다. HAL 드라이버 <code>stm32f1xx_hal_spi.c</code>는 이 저장소에 없어서 <code>HAL_SPI_TransmitReceive</code> 내부 구현은 읽지 못했다(5장은 RM0008의 전이중 절차로 설명한다). 이 폴더의 <code>README.md</code>는 "검토 전 (컴파일만 확인)"이라고 적고 있고, 이 설명의 실행 결과도 하드웨어에서 검증한 값이 아니다. 8장에서 실행 출력 하나를 분석하지만 어떤 환경(실보드/시뮬레이터)에서 얻었는지 <b>확인 못함</b>.</p></div>
+</section>
+
+<section id="wiring">
+<h2>회로 연결도</h2>
+<p>외부 부품이 없다. 점퍼선 하나로 PA7(MOSI)과 PA6(MISO)을 잇는다. UART2는 보드의 ST-LINK 가상 COM 포트로 결과를 보낸다(115200 bps).</p>
+<div class="diag"><svg viewBox="0 0 760 230" role="img" aria-label="STM32의 PA7 MOSI 핀과 PA6 MISO 핀이 점퍼선으로 직접 연결되고, PA5 SCK는 연결되지 않은 채 LD2에만 닿는다">
+  <rect class="bx d0" x="40" y="30" width="300" height="170" rx="8"/><text class="t" x="60" y="56">STM32F103RB — SPI1 마스터</text>
+  <text class="s" x="60" y="86">송신 시프트 레지스터 → PA7 (MOSI, D11)</text>
+  <text class="s" x="60" y="116">수신 시프트 레지스터 ← PA6 (MISO, D12)</text>
+  <text class="s" x="60" y="146">SCK 발생기 → PA5 (SCK, D13)</text>
+  <text class="s" x="60" y="176">PA4 (NSS): 사용하지 않음 (SSM=1)</text>
+  <path class="w1" d="M340 82 L470 82 L470 112 L340 112"/>
+  <rect class="bx d1" x="436" y="88" width="68" height="18" rx="4"/><text class="s" x="444" y="101">점퍼선</text>
+  <text class="s" x="486" y="70">보낸 비트가 그대로 돌아온다</text>
+  <path class="w0" d="M340 142 L420 142"/><circle cx="426" cy="142" r="9" class="led"/><text class="s" x="446" y="146">LD2 (PA5와 같은 핀)</text>
+</svg><p class="capt">그림 1. 루프백 배선. 송신선이 수신선으로 이어지므로 마스터가 보낸 비트가 같은 클럭에 자기 수신 시프트 레지스터로 들어온다. SCK(PA5)는 외부로 나가는 선이 없고, 온보드 LD2가 같은 핀에 달려 있어 전송 중 LED가 흐릿하게 켜진다(정상).</p></div>
+<div class="tablewrap"><table>
+<tr><th>신호</th><th>STM32 핀</th><th>Arduino 헤더</th><th>비고</th></tr>
+<tr><td class="m">MOSI</td><td class="m">PA7</td><td class="m">D11</td><td>AF 푸시풀(<code>GPIO_MODE_AF_PP</code>)</td></tr>
+<tr><td class="m">MISO</td><td class="m">PA6</td><td class="m">D12</td><td>입력(<code>GPIO_MODE_INPUT</code>), 풀업·풀다운 없음(부동)</td></tr>
+<tr><td class="m">SCK</td><td class="m">PA5</td><td class="m">D13</td><td>AF 푸시풀. 온보드 LD2와 같은 핀</td></tr>
+<tr><td class="m">점퍼</td><td colspan="3">PA7 ↔ PA6 (D11 ↔ D12). 점퍼를 빼면 FAIL이 나와야 한다(음성 대조)</td></tr>
+</table></div>
+<p>핀 모드는 <code>stm32f1xx_hal_msp.c</code>의 <code>HAL_SPI_MspInit()</code>에서 확인했다. MISO가 <b>부동 입력</b>이므로 점퍼를 빼면 PA6 전압이 정해지지 않는다. 이 때문에 점퍼를 뺀 상태의 수신값이 항상 같다고 단정할 수 없다(7장 실험 B).</p>
+</section>
+
+<section id="s2">
+<h2>2. 전이중 한 바이트: 두 시프트 레지스터가 원을 이룬다</h2>
+<p>SPI 마스터 안에는 8비트 <b>송신 시프트 레지스터</b>와 8비트 <b>수신 시프트 레지스터</b>가 있다. SCK가 한 번 뛸 때마다 송신 쪽에서 비트 하나가 MOSI로 나가고, 같은 클럭에 MISO 핀의 비트 하나가 수신 쪽으로 들어온다. 8클럭이면 8비트가 나가고 8비트가 들어온다. 이것이 전이중이다. 보내는 일과 받는 일은 따로가 아니라 <b>같은 클럭에 일어난다</b>.</p>
+<ol class="flow">
+  <li class="sw"><div class="n">1</div><div class="tx"><b>SPI_DR에 쓴다</b><span>송신 버퍼가 비어 있으면(<code>SPI_SR.TXE</code> = 1) 바이트를 쓴다. 쓰는 순간 송신 시프트가 시작된다.</span></div></li>
+  <li class="hw"><div class="n">2</div><div class="tx"><b>8클럭 동안 교환</b><span>MSB부터 한 비트씩 MOSI로 나간다. 점퍼선 때문에 같은 비트가 MISO로 들어와 수신 시프트 레지스터에 쌓인다.</span></div></li>
+  <li class="hw"><div class="n">3</div><div class="tx"><b>수신 완료</b><span>8비트가 모이면 수신 버퍼로 옮기고 <code>SPI_SR.RXNE</code> = 1이 된다.</span></div></li>
+  <li class="sw"><div class="n">4</div><div class="tx"><b>SPI_DR을 읽는다</b><span>읽으면 RXNE가 내려간다. 이 값이 방금 보낸 값과 같아야 PASS이다.</span></div></li>
+</ol>
+<div class="eq">루프백이면 : 수신 바이트 = 송신 바이트 (같은 바이트가 8클럭 뒤에 그대로 돌아온다)
+마스터가 보내지 않으면 클럭이 없으므로 아무것도 들어오지 않는다 → 수신하려면 반드시 무언가를 "보내야" 한다</div>
+<div class="box"><div class="label">왜 슬레이브가 없어도 되는가</div>
+<p>SPI에서 클럭은 마스터가 만든다. 마스터는 슬레이브가 있든 없든 SCK를 낸다. 슬레이브의 역할은 "SCK에 맞춰 MISO 선에 비트를 얹는 것"뿐인데, 루프백에서는 그 역할을 점퍼선(MOSI → MISO)이 대신한다. 그러므로 이 시험은 <b>마스터 쪽의 클럭, 핀, 시프트 레지스터가 제대로 동작한다</b>는 것만 증명한다.</p></div>
+</section>
+
+<section id="s3">
+<h2>3. 직접 계산해 보기: 분주비 → SCK → 전송 시간</h2>
+<p>SPI1 클럭은 64 MHz(APB2)이고 SCK = 64 MHz ÷ 분주비이다. 바이트 하나는 8클럭, 256바이트는 2048클럭이다. 아래 계산기는 분주비와 바이트 수를 받아 <b>SCK로 정해지는 최소 전송 시간(이론 하한)</b>과 그때의 최대 비트율을 낸다. 코드가 출력하는 "측정" 값을 입력하면 이론 한계와 비교해 준다. 이 계산은 코드와 RM0008에서 따라 한 것이고 실측이 아니다.</p>
+<div class="sim">
+  <div class="ctl">
+    <label>분주비 (<b>BR[2:0]</b>) <select id="div" style="font:inherit"></select></label>
+    <label>바이트 수 <b>LEN</b> <input id="len" type="number" min="1" max="4096" value="256" style="width:8ch;font:inherit"></label>
+    <label>출력된 "측정" 값 (kbit/s, 비우면 비교 안 함) <input id="meas" type="number" min="0" placeholder="예: 1360" style="width:10ch;font:inherit"></label>
+  </div>
+  <div class="btns"><button class="plain" type="button" id="ex1">/256, 측정 1360</button><button class="plain" type="button" id="ex2">/64, 측정 2618</button><button class="plain" type="button" id="ex3">/16, 측정 3773</button><button class="plain" type="button" id="ex4">/4, 측정 3773</button></div>
+  <div class="regs" id="out"></div>
+  <p id="verdict" style="margin:6px 0 0"></p>
+</div>
+<p>예를 들어 /64이면 SCK = 1 MHz, 비트 시간 1 µs, 256바이트(2048비트)는 최소 2.048 ms이다. /256이면 SCK = 250 kHz이고 256바이트는 최소 8.192 ms이다. 코드의 타임아웃 100 ms는 /256의 이론 시간보다 충분히 크다.</p>
+<div class="box"><div class="label">송신 패턴</div>
+<p>코드는 <code>tx[i] = (uint8_t)(i * 7 + 3)</code>으로 256바이트를 채운다. 앞 4바이트는 <code>03 0A 11 18</code>이다(3, 10, 17, 24). 7과 256이 서로소여서 256바이트가 모두 다른 값이다. 바이트가 한 칸 밀리거나 일부가 빠지면 비교에서 바로 드러난다.</p></div>
+</section>
+
+<section id="s4">
+<h2>4. 레지스터 분석: SPI1</h2>
+<h3>클럭과 핀</h3>
+<p>시스템 클럭은 HSI 8 MHz ÷ 2 × 16 = 64 MHz(<code>SystemClock_Config()</code>)이고 APB2 분주가 1이므로 SPI1은 64 MHz이다. APB1은 ÷2로 32 MHz이고 UART2가 쓴다. SPI1 핀은 PA5, PA7이 AF 푸시풀(출력 속도 High), PA6이 부동 입력이다. SPI1 클럭을 켜는 <code>__HAL_RCC_SPI1_CLK_ENABLE()</code>도 같은 <code>HAL_SPI_MspInit()</code>에 있다.</p>
+<h3>SPI_CR1 값</h3>
+<p><code>MX_SPI1_Init()</code>의 설정을 레지스터 비트로 옮기면 다음과 같다(코드에서 계산한 값, 실측 아님).</p>
+<div class="tablewrap"><table>
+<tr><th>비트</th><th>값</th><th>코드의 설정</th><th>의미</th></tr>
+<tr><td class="m">BIDIMODE</td><td class="m">0</td><td class="m">SPI_DIRECTION_2LINES</td><td>2선 전이중. MOSI와 MISO를 모두 쓴다</td></tr>
+<tr><td class="m">DFF</td><td class="m">0</td><td class="m">SPI_DATASIZE_8BIT</td><td>8비트 프레임</td></tr>
+<tr><td class="m">SSM, SSI</td><td class="m">1, 1</td><td class="m">SPI_NSS_SOFT</td><td>NSS를 소프트웨어로 관리. 내부 NSS가 High로 고정되어 마스터가 유지된다</td></tr>
+<tr><td class="m">BR[2:0]</td><td class="m">111 / 101 / 011 / 001</td><td class="m">PRESCALER_256 / 64 / 16 / 4</td><td>분주비. 2의 거듭제곱이고 BR 값 n이면 ÷2<sup>n+1</sup></td></tr>
+<tr><td class="m">MSTR</td><td class="m">1</td><td class="m">SPI_MODE_MASTER</td><td>마스터</td></tr>
+<tr><td class="m">CPOL, CPHA</td><td class="m">0, 0</td><td class="m">POLARITY_LOW, 1EDGE</td><td>모드 0: 유휴 Low, 첫(상승) 에지에서 샘플</td></tr>
+<tr><td class="m">LSBFIRST</td><td class="m">0</td><td class="m">FIRSTBIT_MSB</td><td>MSB 먼저</td></tr>
+<tr><td class="m">SPE</td><td class="m">1</td><td>HAL이 켠다</td><td>SPI 활성화</td></tr>
+</table></div>
+<p>이 비트들을 모으면 SPE까지 켠 <code>SPI_CR1</code>은 분주비별로 <code>0x037C</code>(/256), <code>0x036C</code>(/64), <code>0x035C</code>(/16), <code>0x034C</code>(/4)이다(SSM·SSI = 0x0300, SPE = 0x0040, MSTR = 0x0004, BR = 0x0038 / 0x0028 / 0x0018 / 0x0008). 비트 정의는 RM0008의 SPI_CR1을 따른다.</p>
+<h3>상태 플래그</h3>
+<div class="tablewrap"><table>
+<tr><th>플래그</th><th>의미</th><th>전이중에서의 역할</th></tr>
+<tr><td class="m">SPI_SR.TXE</td><td>송신 버퍼 비었음</td><td>1이면 다음 바이트를 <code>SPI_DR</code>에 쓸 수 있다</td></tr>
+<tr><td class="m">SPI_SR.RXNE</td><td>수신 버퍼에 값 있음</td><td>1이면 <code>SPI_DR</code>을 읽어야 한다. 읽지 않으면 다음 수신이 덮어써 OVR(overrun)이 난다</td></tr>
+<tr><td class="m">SPI_SR.BSY</td><td>통신 중</td><td>마지막 비트가 나갈 때까지 1이다</td></tr>
+</table></div>
+<div class="box"><div class="label">왜 분주비를 바꿀 때 SPI를 다시 초기화하는가</div>
+<p>코드 주석(<code>SPI1_Reinit</code>)은 "<code>BR[2:0]</code>은 SPE = 0 상태에서만 바꿀 수 있어서 HAL이 SPE를 끄고 다시 쓴다"고 적고 있다. 이 예제는 <code>HAL_SPI_DeInit()</code> → <code>BaudRatePrescaler</code> 대입 → <code>HAL_SPI_Init()</code> 순서로 처리한다. <code>HAL_SPI_DeInit()</code>은 <code>HAL_SPI_MspDeInit()</code>을 불러 SPI1 클럭을 끄고 PA5·PA6·PA7을 해제하며(<code>HAL_GPIO_DeInit</code>), <code>HAL_SPI_Init()</code>이 <code>HAL_SPI_MspInit()</code>으로 클럭과 핀을 다시 설정한다. 핀 설정이 전부 다시 이뤄진다는 점이 이 방식의 비용이다.</p></div>
+</section>
+
+<section id="s5">
+<h2>5. HAL이 대신 해 주는 일</h2>
+<h3><code>HAL_SPI_TransmitReceive(&amp;hspi1, tx, rx, LEN, 100)</code></h3>
+<p>호출 한 번이 256바이트 전이중 전송이다. 마스터 전이중 폴링의 일반적인 절차는 다음과 같다(RM0008의 절차이고, HAL 내부 코드를 읽어 확인한 것은 아니다).</p>
+<ol>
+  <li>SPE가 꺼져 있으면 켠다.</li>
+  <li><code>TXE</code> = 1이면 <code>tx[i]</code>를 <code>SPI_DR</code>에 쓴다. 쓰는 순간 SCK가 8번 뛰기 시작한다.</li>
+  <li><code>RXNE</code> = 1이면 <code>SPI_DR</code>을 읽어 <code>rx[i]</code>에 저장한다.</li>
+  <li>256바이트를 모두 보내고 받으면, 마지막으로 <code>BSY</code> = 0을 확인한 뒤 <code>HAL_OK</code>를 돌려준다. 정해진 시간(여기서는 100 ms) 안에 끝나지 않으면 <code>HAL_TIMEOUT</code>이다.</li>
+</ol>
+<div class="box warn"><div class="label">폴링의 비용</div>
+<p>이 방식은 전송하는 동안 CPU가 플래그를 계속 확인한다. 분주비가 클 때는 8클럭을 기다리는 시간이 길어 CPU가 대부분 기다리기만 한다. 분주비가 작을 때는 바이트마다 플래그를 확인하고 <code>DR</code>을 읽고 쓰는 <b>소프트웨어 처리 시간</b>이 SCK 시간보다 길어져 속도가 SCK를 따라가지 못한다. 이 한계를 DMA로 풀어 가는 것이 <a href="../02_SPI_DMA_Fullduplex_c/">02_SPI_DMA_Fullduplex_c</a>의 주제이다.</p></div>
+</section>
+
+<section id="s6">
+<h2>6. 코드 읽기</h2>
+<div class="file">main.c — 시험 패턴과 분주비 표 (USER CODE 2)</div>
+<pre><code><span class="kw">for</span> (<span class="kw">int</span> i = 0; i &lt; LEN; i++) tx[i] = (uint8_t)(i * 7 + 3);
+
+<span class="kw">static const struct</span> { uint32_t reg; uint32_t div; } cfg[] = {
+    { SPI_BAUDRATEPRESCALER_256, 256 }, { SPI_BAUDRATEPRESCALER_64, 64 },
+    { SPI_BAUDRATEPRESCALER_16, 16 },   { SPI_BAUDRATEPRESCALER_4, 4 },
+};</code></pre>
+<div class="file">main.c — 측정 루프 (USER CODE 3)</div>
+<div class="codepair">
+<pre><code><span class="kw">for</span> (unsigned k = 0; k &lt; <span class="kw">sizeof</span> cfg / <span class="kw">sizeof</span> cfg[0]; k++)
+{
+    SPI1_Reinit(cfg[k].reg);
+    memset(rx, 0, <span class="kw">sizeof</span> rx);
+
+    uint32_t t0 = DWT-&gt;CYCCNT;
+    HAL_StatusTypeDef st =
+        HAL_SPI_TransmitReceive(&amp;hspi1, tx, rx, LEN, 100);
+    uint32_t cyc = DWT-&gt;CYCCNT - t0;
+
+    <span class="kw">int</span> d = 0;
+    <span class="kw">while</span> (d &lt; LEN &amp;&amp; tx[d] == rx[d]) d++;
+    <span class="kw">int</span> ok = (st == HAL_OK) &amp;&amp; (d == LEN);
+    uint32_t kbps = (uint32_t)(((uint64_t)bits * 64000ULL) / cyc);
+    ...
+}</code></pre>
+<ol><li><code>SPI1_Reinit()</code>이 분주비를 바꾼다(4장 마지막 상자). 수신 버퍼를 0으로 지워 두므로 이전 결과가 남아 PASS가 나오는 일이 없다.</li><li>DWT <code>CYCCNT</code>는 CPU 사이클 카운터이다. 전송 호출 전후의 차이가 <code>cyc</code>이다. CPU가 64 MHz이므로 1 사이클 = 15.625 ns이다.</li><li><b>판정은 바이트 루프로 한다.</b> 첫 불일치 위치 <code>d</code>가 <code>LEN</code>이면 256바이트가 모두 같다는 뜻이다. <code>HAL_OK</code>와 함께 보아 PASS를 낸다.</li><li><code>kbps = bits × 64000 / cyc</code>이다. 시간이 <code>cyc / 64 MHz</code> 초이므로 비트율은 <code>bits × 64 MHz / cyc</code> bit/s이고, 이를 kbit/s로 쓰면 64000이 된다. 호출 전후 시간 전체를 나누므로 <b>HAL 오버헤드가 포함된다</b>.</li></ol>
+</div>
+<div class="box"><div class="label">DWT 사이클 카운터를 켜는 법</div>
+<p>USER CODE 2에서 <code>CoreDebug-&gt;DEMCR</code>의 <code>TRCENA</code>를 켜고, <code>DWT-&gt;CYCCNT</code>를 0으로 둔 뒤 <code>DWT-&gt;CTRL</code>의 <code>CYCCNTENA</code>를 켠다. 32비트이므로 64 MHz에서 약 67 초마다 한 바퀴 돈다. 이 예제의 한 번 측정은 그보다 훨씬 짧다.</p></div>
+<div class="box warn"><div class="label">판정식을 memcmp에서 바이트 루프로 바꾼 이유</div>
+<p>처음 코드는 <code>memcmp(tx, rx, LEN) == 0</code>으로 판정했다. 이 코드를 돌린 출력에서는 <code>st = 0</code>(HAL_OK), <code>firstDiff = 256</code>(바이트 루프로는 모두 일치), 앞 4바이트도 같은데 판정이 FAIL로 나왔다. 즉 <b>데이터는 같은데 <code>memcmp</code> 결과만 0이 아니었다</b>. <code>memcmp</code>가 틀린 값을 낸 원인(라이브러리 구현, 실행 환경, 최적화 중 무엇인지)은 <b>확인 못함</b>. 그래서 판정을 바이트 루프로 바꾸고 <code>memcmp</code>는 FAIL 때 진단 출력에만 남겼다. 바꾼 코드를 실행해 PASS가 나오는지는 이 설명을 쓸 때 아직 확인하지 못했다.</p></div>
+<h3>UART 출력</h3>
+<p>한 줄에 분주비, 설정 SCK, 측정 비트율, 판정이 찍힌다. FAIL이면 다음 줄에 HAL 상태 <code>st</code>, <code>ErrorCode</code>, 첫 불일치 위치, <code>memcmp</code> 값, tx·rx 앞 4바이트가 더 찍힌다. 네 줄이 끝나면 <code>----</code>를 찍고 2초 쉰다.</p>
+<h3>ISR과 HAL 콜백</h3>
+<p>이 예제는 인터럽트와 DMA를 쓰지 않는다. <code>HAL_SPI_TransmitReceive</code>는 블로킹 폴링이어서 ISR과 HAL 콜백(<code>HAL_SPI_TxRxCpltCallback</code> 등)은 호출되지 않는다.</p>
+</section>
+
+<section id="s7">
+<h2>7. 실험</h2>
+<h3>실험 A. 기본 동작 확인</h3>
+<p>PA7과 PA6을 점퍼로 잇고 실행한다. UART2(115200)에 네 줄이 모두 PASS로 나와야 한다. 측정 비트율은 반드시 <b>3장 계산기의 이론 한계 이하</b>여야 한다.</p>
+<h3>실험 B. 점퍼 빼기 (음성 대조)</h3>
+<p>점퍼를 뽑으면 FAIL이 나와야 한다. PA6이 부동 입력이므로 수신값이 무엇이 될지는 정해져 있지 않다. 코드 머리 주석은 전부 0x00 또는 0xFF가 된다고 적었으나, 이 설명에서 직접 확인하지는 못했다. 진단 줄의 <code>firstDiff</code>와 <code>rx[0..3]</code>을 읽어 본다.</p>
+<h3>실험 C. MISO를 GND나 3.3 V에 묶기</h3>
+<p>PA6을 GND에 연결하면 수신이 전부 <code>0x00</code>, 3.3 V에 연결하면 전부 <code>0xFF</code>가 되어야 한다. 부동 상태보다 결과가 확정되므로 "수신선이 눌려 있다"는 증상을 재현하기 좋다.</p>
+<h3>실험 D. 분주비 /2 추가</h3>
+<p><code>cfg[]</code>에 <code>{ SPI_BAUDRATEPRESCALER_2, 2 }</code>를 넣는다. SCK = 32 MHz로 올라간다. 점퍼선이 길면 실제로 틀리는지, 틀린다면 어느 분주비부터인지 본다(결과는 배선에 따라 다르다. 확인 못함).</p>
+<h3>실험 E. CPHA를 바꿔도 PASS인가</h3>
+<p><code>MX_SPI1_Init()</code>의 <code>CLKPhase</code>를 <code>SPI_PHASE_2EDGE</code>로 바꿔 본다. 루프백에서는 MOSI와 MISO가 같은 마스터의 선이라, 샘플 에지를 바꿔도 송신 타이밍이 함께 움직여 대체로 PASS가 유지된다. 즉 <b>루프백은 장치와의 모드 불일치를 못 잡는다</b>. 이 실험의 결과는 직접 확인하지 못했고, 해 보고 이 설명과 비교해야 한다.</p>
+<h3>실험 F. SCK를 직접 본다</h3>
+<p>AD2(Analog Discovery 2) 같은 계측기로 PA5의 주파수를 재서 설정 SCK(250 kHz, 1 MHz, 4 MHz, 16 MHz)와 비교한다. 8장의 측정값 이상을 가르는 가장 확실한 방법이다.</p>
+</section>
+
+<section id="s8">
+<h2>8. 트러블슈팅</h2>
+<div class="tablewrap"><table>
+<tr><th>증상</th><th>원인</th><th>확인 방법</th></tr>
+<tr><td>FAIL, 진단 줄에서 <code>rx[0..3]</code>이 모두 00</td><td>MISO가 Low에 눌렸거나 점퍼가 빠졌다, 또는 SCK가 안 나와 수신이 없다</td><td>점퍼 위치(D11 ↔ D12). PA6을 3.3 V에 직접 대 보면 FF로 바뀌는지 본다</td></tr>
+<tr><td>FAIL, <code>rx[0..3]</code>이 모두 FF</td><td>MISO가 High에 눌렸거나 점퍼가 빠진 채 부동 입력이 High로 읽힌다</td><td>PA6을 GND에 대 보면 00으로 바뀌는지 본다</td></tr>
+<tr><td>FAIL, <code>st = 3</code> (HAL_TIMEOUT)</td><td>전송이 100 ms 안에 안 끝났다. SPI 클럭 미공급이나 분주비 오설정</td><td>3장 계산기의 이론 시간과 비교한다. /256에서도 8.2 ms이므로 100 ms는 충분하다</td></tr>
+<tr><td>FAIL인데 <code>firstDiff = 256</code></td><td>데이터는 일치한다. 판정 코드 쪽 문제이다</td><td>6장의 memcmp 상자. 바이트 루프 판정으로 바꾼 코드인지 확인한다</td></tr>
+<tr><td>전송 중 LD2가 흐릿하게 켜진다</td><td>정상. SCK(PA5)와 LD2가 같은 핀이다</td><td>없음</td></tr>
+</table></div>
+<h3>측정값이 설정 SCK보다 크다</h3>
+<p>이 예제에 대해 사용자가 붙여 넣은 실행 출력은 다음과 같았다(여섯 번 반복되었고, 아래는 대표값이다. 각 줄에서 /16과 /4가 같았다).</p>
+<div class="tablewrap"><table>
+<tr><th>분주비</th><th>설정 SCK</th><th>출력된 측정값</th><th>바이트당 사이클(계산)</th></tr>
+<tr><td class="m">/256</td><td class="n">250 kHz</td><td class="n">약 1360 kbit/s</td><td class="n">약 376</td></tr>
+<tr><td class="m">/64</td><td class="n">1000 kHz</td><td class="n">약 2618 kbit/s</td><td class="n">약 196</td></tr>
+<tr><td class="m">/16</td><td class="n">4000 kHz</td><td class="n">3773 kbit/s</td><td class="n">약 136</td></tr>
+<tr><td class="m">/4</td><td class="n">16000 kHz</td><td class="n">3773 kbit/s</td><td class="n">약 136</td></tr>
+</table></div>
+<div class="box warn"><div class="label">이 값은 실보드 값으로 읽으면 안 된다</div>
+<p>SCK가 250 kHz이면 비트 하나가 4 µs이므로 256바이트는 <b>아무리 빨라도 8.192 ms</b>(524,288 사이클)이다. 출력된 1360 kbit/s는 이 전송이 약 1.5 ms(약 96,000 사이클)에 끝났다는 뜻이고, 설정 SCK의 5배가 넘는 비트율이다. /64(1 MHz)의 2618 kbit/s도 같은 이유로 이론 한계 1000 kbit/s를 넘는다. 실제 SPI 하드웨어에서는 일어날 수 없는 값이다.</p>
+<p>이 출력은 DWT 계수나 SPI 타이밍이 사이클 단위로 정확하지 않은 환경(시뮬레이터 등)에서 나왔을 가능성이 있다. 사용자는 이 코드를 Proteus 프로젝트(<code>STM32F103R_ArduinoPinmap.pdsprj</code>)와 함께 두고 있으나, <b>어느 환경에서 출력을 얻었는지는 확인 못함</b>. 앞서 본 <code>memcmp</code>의 이상 동작도 같은 환경 때문일 수 있다는 것은 추정일 뿐이다. 실보드에서 다시 돌려 이론 한계 이하의 값이 나오는지, 실험 F로 SCK를 직접 재는 것이 판별법이다.</p></div>
+<p>실보드에서 얻어야 하는 모양은 이렇다. /256과 /64에서는 측정값이 설정 SCK에 가깝고 약간 낮으며, /16과 /4에서는 바이트마다 드는 소프트웨어 처리 시간이 SCK 시간을 넘어 측정값이 한 값으로 몰린다(5장). 몇 kbit/s가 되는지는 이 설명에서 <b>확인 못함</b>.</p>
+</section>
+
+<section id="s9">
+<h2>9. 확인 문제</h2>
+<details><summary><b>문제 1.</b> 루프백에서 마스터가 아무 바이트도 보내지 않으면 수신은 어떻게 되는가?</summary>
+<div class="ans"><p>수신되지 않는다. SCK는 마스터가 바이트를 보낼 때만 나오고, 수신 시프트는 SCK에 맞춰 동작한다. SPI에서는 받으려면 보내야 한다(더미 바이트 전송).</p></div></details>
+<details><summary><b>문제 2.</b> 분주비 /64일 때 SCK와 256바이트 전송의 이론 최소 시간은?</summary>
+<div class="ans"><p>SCK = 64 MHz ÷ 64 = 1 MHz. 256바이트 = 2048비트이므로 2048 × 1 µs = 2.048 ms이다. HAL 처리 시간은 더해지지 않은 하한값이다.</p></div></details>
+<details><summary><b>문제 3.</b> 분주비 /256에서 출력된 측정값이 1360 kbit/s였다. 이 값을 어떻게 판단하는가?</summary>
+<div class="ans"><p>설정 SCK는 250 kHz이므로 비트율이 250 kbit/s를 넘을 수 없다. 1360 kbit/s는 물리적으로 불가능하므로 계측이나 실행 환경을 의심한다. 실보드에서 다시 측정하거나 SCK를 계측기로 직접 잰다.</p></div></details>
+<details><summary><b>문제 4.</b> 점퍼를 뽑았는데 PASS가 나왔다. 가능한 원인을 둘 들어라.</summary>
+<div class="ans"><p>수신 버퍼를 지우지 않았거나(이 코드는 <code>memset</code>으로 지운다), 판정이 데이터를 실제로 비교하지 않는 경우이다. 또 부동 입력이 우연히 일치하는 일은 256바이트 패턴에서는 사실상 없다. 판정식이 올바른지(바이트 루프 <code>d == LEN</code>) 먼저 본다.</p></div></details>
+<details><summary><b>문제 5.</b> 루프백이 PASS여도 OLED가 안 켜질 수 있는 이유는?</summary>
+<div class="ans"><p>루프백은 마스터의 클럭, 핀, 시프트 레지스터만 시험한다. 장치의 CPOL/CPHA 요구, CS 처리, D/C 선, 전원 등 <b>장치 쪽</b>은 시험하지 않는다.</p></div></details>
+<details><summary><b>문제 6.</b> 분주비를 바꿀 때 왜 <code>HAL_SPI_DeInit()</code>부터 호출하는가?</summary>
+<div class="ans"><p>코드 주석에 따르면 <code>BR[2:0]</code>은 SPE = 0일 때만 바꿀 수 있다. DeInit이 SPE를 끄고 핀과 클럭을 해제하며, Init이 새 분주비로 다시 설정한다. 대가로 핀 설정이 전부 다시 일어난다.</p></div></details>
+<details><summary><b>문제 7.</b> <code>SPI_CR1</code>에서 분주비 /16일 때 BR[2:0]과 SPE까지 켠 전체 값은?</summary>
+<div class="ans"><p><code>BR = 011</code>이고 <code>SPI_CR1 = 0x035C</code>이다(SSM·SSI 0x0300, SPE 0x0040, BR 0x0018, MSTR 0x0004의 합).</p></div></details>
+</section>
+
+<section>
+  <h2>정리</h2>
+  <ul>
+    <li>루프백은 MOSI를 MISO에 이어 마스터의 클럭·핀·시프트 레지스터만 시험한다. 보낸 바이트가 같은 클럭에 돌아와야 PASS이다.</li>
+    <li>SCK = 64 MHz ÷ 분주비이고 256바이트는 2048클럭이다. 이론 최소 시간은 /256에서 8.192 ms, /64에서 2.048 ms이며, 측정값이 이를 넘으면 환경이나 계측을 의심한다.</li>
+    <li>SPI1은 2선 전이중, 마스터, 모드 0, MSB 먼저, 소프트 NSS이고 <code>SPI_CR1</code>은 분주비에 따라 0x037C, 0x036C, 0x035C, 0x034C이다.</li>
+    <li>폴링은 분주비가 작아질수록 소프트웨어 처리 시간이 한계가 되고, 이는 DMA 예제로 이어진다.</li>
+    <li>루프백은 장치와의 모드 불일치를 잡지 못한다. 판정은 바이트 루프로 하고, 점퍼를 뺀 음성 대조로 시험 자체를 검증한다.</li>
+  </ul>
+  <div class="box ok"><div class="label">다음 예제로</div>
+  <p><a href="../02_SPI_DMA_Fullduplex_c/">02_SPI_DMA_Fullduplex_c</a>는 같은 전이중을 DMA로 옮겨 CPU 개입을 없앤다.</p>
+  <div class="tablewrap"><table>
+  <tr><th>예제</th><th>장치</th><th>SPI 방향</th><th>새로 배우는 것</th></tr>
+  <tr><td class="m"><b>01_SPI_Loopback (이 예제설명)</b></td><td>없음(점퍼)</td><td>전이중, 폴링</td><td>루프백 시험, 분주비와 SCK, DWT 계측</td></tr>
+  <tr><td class="m"><a href="../02_SPI_DMA_Fullduplex_c/">02_SPI_DMA_Fullduplex_c</a></td><td>없음</td><td>전이중, DMA</td><td>DMA로 송수신</td></tr>
+  <tr><td class="m"><a href="../06_SPI_MAX7219/">06_SPI_MAX7219</a></td><td>MAX7219</td><td>단선 송신</td><td>16비트 프레임, CS 상승 에지</td></tr>
+  </table></div></div>
+  <div class="nextprev"><span></span><a href="../02_SPI_DMA_Fullduplex_c/">02_SPI_DMA_Fullduplex_c →</a></div>
+  <footer>근거 파일: 이 폴더(<code>Examples/05_SPI_Communication/01_SPI_Loopback</code>)의 <code>Core/Src/main.c</code>, <code>Core/Src/stm32f1xx_hal_msp.c</code>, <code>README.md</code>. SPI 레지스터 정의는 RM0008의 SPI 장이다. <code>stm32f1xx_hal_spi.c</code>는 이 저장소에 없어 HAL 내부 동작을 확인하지 못했다. <code>SPI_CR1</code> 값은 코드 설정에서 계산한 값이고 실측이 아니다. 8장의 실행 출력은 환경을 확인하지 못했다.</footer>
+</section>
+</div>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var divs=[2,4,8,16,32,64,128,256], sel=$('div'), i, o;
+  for(i=0;i<divs.length;i++){o=document.createElement('option'); o.value=String(divs[i]); o.textContent='/'+divs[i]+'  (BR='+(function(n){var s=(i).toString(2);while(s.length<3)s='0'+s;return s})()+')'; sel.appendChild(o);}
+  sel.value='64';
+  function stat(k,v,cls){var d=document.createElement('div'); d.className='stat'+(cls?' '+cls:''); var a=document.createElement('div'); a.className='k'; a.textContent=k; var b=document.createElement('div'); b.className='v sm'; b.textContent=v; d.appendChild(a); d.appendChild(b); return d}
+  function fmt(x,n){return x.toLocaleString('ko-KR',{maximumFractionDigits:n})}
+  function render(){
+    var N=Number(sel.value), len=Math.max(1,Math.floor(Number($('len').value)||256)), bits=len*8;
+    var sck=64000/N;                    /* kHz */
+    var cyc=bits*N;                     /* 이론 최소 사이클(64 MHz) */
+    var ms=cyc/64000;                   /* ms */
+    var br=divs.indexOf(N), bs=br.toString(2); while(bs.length<3) bs='0'+bs;
+    var cr1=0x0344|(br<<3), hx=cr1.toString(16).toUpperCase(); while(hx.length<4) hx='0'+hx;
+    var out=$('out'); while(out.firstChild) out.removeChild(out.firstChild);
+    out.appendChild(stat('SCK','64 MHz ÷ '+N+' = '+fmt(sck,2)+' kHz'));
+    out.appendChild(stat('비트 시간',fmt(N/64,3)+' µs'));
+    out.appendChild(stat('바이트 시간 (8클럭)',fmt(8*N/64,3)+' µs'));
+    out.appendChild(stat(len+'바이트 최소 시간',fmt(ms,3)+' ms'));
+    out.appendChild(stat('최소 사이클 (64 MHz)',fmt(cyc,0)));
+    out.appendChild(stat('최대 비트율',fmt(sck,2)+' kbit/s'));
+    out.appendChild(stat('BR[2:0] / SPI_CR1','BR='+bs+' / 0x'+hx));
+    out.appendChild(stat('타임아웃 100 ms 대비',ms<100?'여유 '+fmt(100/ms,1)+'배':'초과 → HAL_TIMEOUT', ms<100?'good':'bad'));
+    var m=$('meas').value, v=$('verdict');
+    if(m===''||isNaN(Number(m))||Number(m)<=0){v.textContent='측정값을 입력하면 이론 한계와 비교한다.'; v.style.color='var(--muted)'; return;}
+    m=Number(m);
+    var cpb=bits*64000/m/len;
+    if(m>sck){v.textContent='측정 '+fmt(m,0)+' kbit/s > 최대 '+fmt(sck,2)+' kbit/s (이론 한계의 '+fmt(m/sck,2)+'배). 바이트당 '+fmt(cpb,0)+' 사이클이어서 8클럭 시간('+fmt(8*N,0)+' 사이클)보다 짧다. 실하드웨어에서는 불가능하다. 계측이나 실행 환경을 의심한다.'; v.style.color='var(--warn)';}
+    else{v.textContent='측정 '+fmt(m,0)+' kbit/s ≤ 최대 '+fmt(sck,2)+' kbit/s. 이론 한계의 '+fmt(m/sck*100,1)+'%이고, 나머지는 HAL 처리 시간 같은 오버헤드로 설명된다.'; v.style.color='var(--ok)';}
+  }
+  sel.addEventListener('change',render); $('len').addEventListener('input',render); $('meas').addEventListener('input',render);
+  function ex(n,m){return function(){sel.value=String(n); $('len').value='256'; $('meas').value=String(m); render();}}
+  $('ex1').addEventListener('click',ex(256,1360)); $('ex2').addEventListener('click',ex(64,2618));
+  $('ex3').addEventListener('click',ex(16,3773)); $('ex4').addEventListener('click',ex(4,3773));
+  render();
+})();
+</script>
+
+</body>
+</html>

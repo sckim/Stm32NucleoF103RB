@@ -23,4 +23,4 @@
 
 ## 관련 예제
 
-`01_SPI_Loopback_c`, `10_Flash_CRC/02_CRC_Unit_c`(데이터 무결성 검사).
+`01_SPI_Loopback`, `10_Flash_CRC/02_CRC_Unit_c`(데이터 무결성 검사).

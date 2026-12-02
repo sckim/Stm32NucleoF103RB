@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>BLE 생체신호 수신기</title>
+<style>
+/* 09_BLE_Biosignal_Stream 스마트폰 수신기. Web Bluetooth(Android Chrome, 데스크톱 Chrome·Edge)로
+   Feather nRF52840의 Nordic UART Service에 연결해 06 형식 프레임을 받는다. 파서는 host_pc/frame_parser.py와 같은 규칙. */
+:root{--bg:#F2F5F7;--surface:#fff;--surface2:#E7ECF0;--fg:#14222C;--muted:#52636F;--line:#CBD5DC;--acc:#1D4ED8;--r:#B91C1C;--ok:#166534;--warn:#9A3412;--wave:#14222C;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0E171E;--surface:#16232C;--surface2:#1E2F3A;--fg:#E4ECF1;--muted:#9BB0BC;--line:#2F4350;--acc:#7AA2F7;--r:#F87171;--ok:#86EFAC;--warn:#FDBA74;--wave:#E4ECF1;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0E171E;--surface:#16232C;--surface2:#1E2F3A;--fg:#E4ECF1;--muted:#9BB0BC;--line:#2F4350;--acc:#7AA2F7;--r:#F87171;--ok:#86EFAC;--warn:#FDBA74;--wave:#E4ECF1;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Noto Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif;
+  padding:12px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:720px;margin:0 auto}
+h1{font-size:20px;margin:6px 0 10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+button{font-size:15px;padding:10px 14px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--surface2);color:var(--fg);cursor:pointer}
+button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+input{font-size:15px;padding:10px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);flex:1 1 160px;min-width:0;font-family:ui-monospace,Consolas,monospace}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}
+.big{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
+.big .v{font-size:44px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+.big .u{color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px;margin-top:8px;font-size:13px}
+.stats div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 8px;min-width:0}
+.stats b{display:block;font-size:16px;font-variant-numeric:tabular-nums}
+canvas{width:100%;height:220px;display:block;background:var(--bg);border-radius:6px}
+.st{font-size:14px;color:var(--muted)} .st.on{color:var(--ok)} .st.err{color:var(--r)}
+.note{font-size:13px;color:var(--muted);line-height:1.6}
+.log{font-family:ui-monospace,Consolas,monospace;font-size:12px;max-height:120px;overflow:auto;white-space:pre-wrap;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>BLE 생체신호 수신기</h1>
+  <div class="row">
+    <button id="bConn" class="pri" type="button">BLE 연결</button>
+    <button id="bDemo" type="button">모의 데이터</button>
+    <button id="bOff" type="button" disabled>끊기</button>
+    <span id="st" class="st" aria-live="polite">연결 안 됨</span>
+  </div>
+  <p id="support" class="note"></p>
+
+  <div class="card">
+    <div class="big"><span class="v" id="bpm">--</span><span class="u">bpm</span><span class="u" id="rr">RR -- ms</span><span class="u" id="algo"></span></div>
+    <canvas id="cv" aria-label="채널 0 파형과 R 피크"></canvas>
+    <div class="stats">
+      <div>프레임<b id="sF">0</b></div><div>CRC 오류<b id="sC">0</b></div><div>잃은 프레임<b id="sL">0</b></div><div>박동<b id="sB">0</b></div><div>fs<b id="sFs">--</b></div><div>수신 B/s<b id="sR">0</b></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <button type="button" data-cmd="start">start</button><button type="button" data-cmd="stop">stop</button>
+      <button type="button" data-cmd="set src 1">합성 ECG</button><button type="button" data-cmd="set src 0">ADC</button>
+      <button type="button" data-cmd="algo hr_ecg">hr_ecg</button><button type="button" data-cmd="algo stats">stats</button>
+    </div>
+    <div class="row"><input id="cmd" placeholder="셸 명령 (예: set bpm 60)" autocomplete="off" aria-label="셸 명령"><button id="bSend" type="button">보내기</button></div>
+    <div class="row"><button id="bCsv" type="button">CSV 저장</button><span class="note" id="nCsv">기록 0 샘플</span></div>
+    <div class="log" id="log" aria-live="polite"></div>
+  </div>
+
+  <p class="note">· 보드: Nucleo-F103RB + AD2_extension 실드(코프로세서 모드) + Feather nRF52840 Express(09/nrf52840 펌웨어). 광고 이름 <code>F103-BioSignal</code>.<br>
+  · Web Bluetooth는 보안 출처(HTTPS 또는 localhost)에서만 동작한다. 파일(file://)로 열면 안 될 수 있다.<br>
+  · iOS Safari는 Web Bluetooth를 지원하지 않는다. 그때는 nRF Connect 같은 앱으로 NUS를 확인한다.<br>
+  · 명령의 응답 텍스트는 STM32의 USB 가상 COM(USART2)으로 나간다. 이 화면에서는 결과 값으로 확인한다.</p>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var NUS = "6e400001-b5a3-f393-e0a9-e50e24dcca9e", RX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e", TX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+  function $(id){ return document.getElementById(id); }
+  function log(s){ var l = $("log"); l.textContent = (new Date().toLocaleTimeString() + " " + s + "\n" + l.textContent).slice(0, 3000); }
+  function css(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+
+  /* ---------- 파서 (frame_parser.py와 같은 규칙) ---------- */
+  function crc16(b, s, e){ var c = 0xFFFF; for (var i = s; i < e; i++){ c ^= b[i] << 8; for (var k = 0; k < 8; k++) c = (c & 0x8000) ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF; } return c; }
+  var buf = new Uint8Array(0), stat = {frames:0, crc:0, lost:0, last:null, bytes:0};
+  function feed(chunk){
+    stat.bytes += chunk.length;
+    var nb = new Uint8Array(buf.length + chunk.length); nb.set(buf); nb.set(chunk, buf.length); buf = nb;
+    for (;;){
+      var i = -1; for (var k = 0; k + 1 < buf.length; k++) if (buf[k] === 0xA5 && buf[k + 1] === 0x5A){ i = k; break; }
+      if (i < 0){ buf = buf.length && buf[buf.length - 1] === 0xA5 ? buf.slice(-1) : new Uint8Array(0); return; }
+      if (i) buf = buf.slice(i);
+      if (buf.length < 6) return;
+      var len = buf[4] | (buf[5] << 8);
+      if (len > 1024){ buf = buf.slice(1); continue; }
+      if (buf.length < 8 + len) return;
+      var crc = buf[6 + len] | (buf[7 + len] << 8);
+      if (crc16(buf, 2, 6 + len) !== crc){ stat.crc++; buf = buf.slice(1); continue; }
+      var type = buf[2], seq = buf[3], p = buf.slice(6, 6 + len);
+      buf = buf.slice(8 + len);
+      if (stat.last !== null) stat.lost += (seq - stat.last - 1) & 255;
+      stat.last = seq; stat.frames++;
+      handle(type, new DataView(p.buffer, p.byteOffset, p.byteLength), p);
+    }
+  }
+
+  /* ---------- 상태와 화면 ---------- */
+  var fs = 250, names = [], WIN = 5, ys = [], ts = [], peaks = [], rec = [];
+  function handle(type, dv, p){
+    if (type === 4){
+      fs = dv.getUint16(0, true);
+      var txt = new TextDecoder().decode(p.slice(5)).split(";");
+      names = (txt[1] || "").split(",").filter(Boolean);
+      $("algo").textContent = txt[0] || ""; $("sFs").textContent = fs;
+    } else if (type === 1){
+      var t0 = dv.getUint32(0, true), nch = dv.getUint8(4), n = dv.getUint8(5);
+      for (var i = 0; i < n; i++){
+        var q0 = dv.getInt16(6 + (i * nch) * 2, true), q1 = nch > 1 ? dv.getInt16(6 + (i * nch + 1) * 2, true) : 0;
+        var v0 = (q0 / 16 + 2048) * 3.3 / 4096, v1 = (q1 / 16 + 2048) * 3.3 / 4096;
+        ys.push(v0); ts.push((t0 + i) / fs);
+        if (rec.length < 2000000) rec.push([t0 + i, v0.toFixed(4), v1.toFixed(4)]);
+      }
+      var cut = ts.length - Math.round(WIN * fs); if (cut > 0){ ys.splice(0, cut); ts.splice(0, cut); }
+    } else if (type === 2){
+      var nval = dv.getUint8(5), vals = [];
+      for (var j = 0; j < nval; j++) vals.push(dv.getInt32(6 + j * 4, true));
+      var bi = names.indexOf("bpm_x10"), ri = names.indexOf("rr_ms"), ki = names.indexOf("beats");
+      $("bpm").textContent = bi >= 0 && vals[bi] ? (vals[bi] / 10).toFixed(1) : "--";
+      $("rr").textContent = ri >= 0 ? "RR " + (vals[ri] || "--") + " ms" : "";
+      $("sB").textContent = ki >= 0 ? vals[ki] : "-";
+    } else if (type === 3){
+      peaks.push(dv.getUint32(0, true) / fs); if (peaks.length > 64) peaks.shift();
+    }
+  }
+  function draw(){
+    var cv = $("cv"), r = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    if (cv.width !== W * r){ cv.width = W * r; cv.height = H * r; }
+    var g = cv.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, W, H);
+    if (ts.length > 1){
+      var t1 = ts[ts.length - 1], t0 = t1 - WIN, mn = Infinity, mx = -Infinity;
+      ys.forEach(function(v){ if (v < mn) mn = v; if (v > mx) mx = v; });
+      if (mx - mn < 0.05){ mx += 0.025; mn -= 0.025; }
+      var sx = function(t){ return (t - t0) / WIN * W; }, sy = function(v){ return H - 8 - (H - 16) * (v - mn) / (mx - mn); };
+      g.strokeStyle = css("--wave"); g.lineWidth = 1.3; g.beginPath();
+      for (var i = 0; i < ys.length; i++){ var x = sx(ts[i]), y = sy(ys[i]); if (i) g.lineTo(x, y); else g.moveTo(x, y); }
+      g.stroke();
+      g.fillStyle = css("--r");
+      peaks.forEach(function(pt){ if (pt >= t0 && pt <= t1){ var k = Math.round((pt - ts[0]) * fs); if (k >= 0 && k < ys.length){ g.beginPath(); g.arc(sx(pt), sy(ys[k]), 4, 0, 7); g.fill(); } } });
+    }
+    $("sF").textContent = stat.frames; $("sC").textContent = stat.crc; $("sL").textContent = stat.lost;
+    $("nCsv").textContent = "기록 " + rec.length + " 샘플";
+    requestAnimationFrame(draw);
+  }
+  setInterval(function(){ $("sR").textContent = stat.bytes; stat.bytes = 0; }, 1000);
+
+  /* ---------- BLE ---------- */
+  var dev = null, rxChr = null, demoTimer = null;
+  function setStatus(s, cls){ var e = $("st"); e.textContent = s; e.className = "st" + (cls ? " " + cls : ""); }
+  async function connect(){
+    try{
+      dev = await navigator.bluetooth.requestDevice({filters:[{namePrefix:"F103"}, {services:[NUS]}], optionalServices:[NUS]});
+      dev.addEventListener("gattserverdisconnected", function(){ setStatus("연결 끊김", "err"); $("bOff").disabled = true; log("disconnected"); });
+      setStatus("연결 중: " + dev.name);
+      var srv = await (await dev.gatt.connect()).getPrimaryService(NUS);
+      rxChr = await srv.getCharacteristic(RX);
+      var txChr = await srv.getCharacteristic(TX);
+      txChr.addEventListener("characteristicvaluechanged", function(e){ var v = e.target.value; feed(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); });
+      await txChr.startNotifications();
+      setStatus("연결됨: " + dev.name, "on"); $("bOff").disabled = false; log("connected " + dev.name);
+      await send("set out 2"); await send("start");
+    } catch (err){ setStatus("오류: " + err.message, "err"); log(String(err)); }
+  }
+  async function send(s){
+    if (demoTimer){ log("(모의) " + s); return; }
+    if (!rxChr){ log("연결되지 않았다: " + s); return; }
+    await rxChr.writeValueWithoutResponse(new TextEncoder().encode(s + "\n")); log("> " + s);
+  }
+
+  /* ---------- 모의 데이터: 72 bpm 펄스, host_pc DemoSource와 같은 모양을 20 B 조각으로 ---------- */
+  function frame(type, seq, payload){
+    var f = new Uint8Array(8 + payload.length); f[0] = 0xA5; f[1] = 0x5A; f[2] = type; f[3] = seq & 255; f[4] = payload.length & 255; f[5] = payload.length >> 8;
+    f.set(payload, 6); var c = crc16(f, 2, 6 + payload.length); f[6 + payload.length] = c & 255; f[7 + payload.length] = c >> 8; return f;
+  }
+  function demo(){
+    if (demoTimer){ clearInterval(demoTimer); demoTimer = null; setStatus("모의 정지"); $("bDemo").textContent = "모의 데이터"; return; }
+    var t = 0, seq = 0, enc = new TextEncoder();
+    var meta = new Uint8Array(5 + 31), dvm = new DataView(meta.buffer); dvm.setUint16(0, 250, true); meta[2] = 2; meta[3] = 2; meta[4] = 32; meta.set(enc.encode("hr_ecg;bpm_x10,rr_ms,beats,spki"), 5);
+    var q = [frame(4, seq++, meta)];
+    demoTimer = setInterval(function(){
+      var raw = new Uint8Array(6 + 128), dv = new DataView(raw.buffer), evs = [];
+      dv.setUint32(0, t, true); raw[4] = 2; raw[5] = 32;
+      for (var i = 0; i < 32; i++){
+        var n = t + i, k = n % 208, e = k === 55 ? 950 : (k === 60 || k === 61 ? -170 : (k >= 95 && k < 120 ? 300 : 0));
+        dv.setInt16(6 + i * 4, (e + Math.round((Math.random() - 0.5) * 30)) * 16, true); dv.setInt16(8 + i * 4, ((n % 250) * 8 - 1000) * 16, true);
+        if (k === 55) evs.push(n);
+      }
+      q.push(frame(1, seq++, raw));                              /* seq를 붙인 순서대로 보내야 잃은 수가 맞게 세어진다 */
+      evs.forEach(function(n){ var ev = new Uint8Array(9), dve = new DataView(ev.buffer); dve.setUint32(0, n, true); ev[4] = 1; dve.setInt32(5, 832, true); q.push(frame(3, seq++, ev)); });
+      var res = new Uint8Array(6 + 16), dvr = new DataView(res.buffer); dvr.setUint32(0, t, true); res[4] = 2; res[5] = 4;
+      dvr.setInt32(6, 721, true); dvr.setInt32(10, 832, true); dvr.setInt32(14, Math.floor(t / 208), true); q.push(frame(2, seq++, res));
+      t += 32;
+      q.forEach(function(f){ for (var o = 0; o < f.length; o += 20) feed(f.slice(o, o + 20)); });   /* 20 B 조각 = MTU 23 */
+      q = [];
+    }, 128);
+    setStatus("모의 데이터 (BLE 아님)", "on"); $("bDemo").textContent = "모의 정지";
+  }
+
+  $("bConn").addEventListener("click", connect);
+  $("bDemo").addEventListener("click", demo);
+  $("bOff").addEventListener("click", async function(){ await send("stop"); if (dev && dev.gatt.connected) dev.gatt.disconnect(); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-cmd]"), function(b){ b.addEventListener("click", function(){ send(b.getAttribute("data-cmd")); }); });
+  $("bSend").addEventListener("click", function(){ var v = $("cmd").value.trim(); if (v) send(v); $("cmd").value = ""; });
+  $("cmd").addEventListener("keydown", function(e){ if (e.key === "Enter") $("bSend").click(); });
+  $("bCsv").addEventListener("click", function(){
+    var s = "sample,t_s,ch0_V,ch1_V\n" + rec.map(function(r){ return r[0] + "," + (r[0] / fs).toFixed(4) + "," + r[1] + "," + r[2]; }).join("\n");
+    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([s], {type:"text/csv"})); a.download = "ble_record.csv"; a.click();
+  });
+  var ok = !!(navigator.bluetooth) && window.isSecureContext;
+  $("support").textContent = ok ? "이 브라우저는 Web Bluetooth를 쓸 수 있다." :
+    "이 브라우저나 주소에서는 Web Bluetooth를 쓸 수 없다(" + (!navigator.bluetooth ? "API 없음" : "보안 출처 아님: HTTPS나 localhost로 연다") + "). '모의 데이터'로 화면만 시험할 수 있다.";
+  if (!ok) $("bConn").disabled = true;
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>

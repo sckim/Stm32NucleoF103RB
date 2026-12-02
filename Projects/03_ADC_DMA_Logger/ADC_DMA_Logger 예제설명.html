@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ADC_DMA_Logger 예제설명</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* Projects 템플릿 예제설명 공통 토큰 (Examples 예제설명과 같은 체계).
+   색 고정: 작업 A=파랑, 작업 B=주황, 작업 C=보라, 하드웨어/워치독=청록. */
+:root{
+  --bg:#F2F5F7; --surface:#FFFFFF; --surface2:#E7ECF0; --fg:#14222C; --muted:#52636F; --line:#CBD5DC;
+  --c0:#1D4ED8; --c0-soft:#DCE6FB; --c1:#C2410C; --c1-soft:#FDE6DA; --hw:#0F766E; --hw-soft:#D5F0EC; --c2:#7E22CE; --c2-soft:#EEDFFB;
+  --code-bg:#0F1B24; --code-fg:#D7E3EA; --code-cmt:#7F95A3; --code-kw:#8CC7F5; --code-hl:#F3B27A;
+  --warn:#9A3412; --warn-bg:#FFF1E6; --ok:#166534; --ok-bg:#E4F5EA; --bad:#B91C1C;
+  --font-body:"Noto Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,Consolas,"Courier New",monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E171E; --surface:#16232C; --surface2:#1E2F3A; --fg:#E4ECF1; --muted:#9BB0BC; --line:#2F4350;
+  --c0:#7AA2F7; --c0-soft:#1A2A4A; --c1:#FB923C; --c1-soft:#3A2416; --hw:#2DD4BF; --hw-soft:#10332F; --c2:#C79BF5; --c2-soft:#2E1F44;
+  --code-bg:#0A1319; --warn:#FDBA74; --warn-bg:#3A2416; --ok:#86EFAC; --ok-bg:#12301D; --bad:#F87171; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E171E; --surface:#16232C; --surface2:#1E2F3A; --fg:#E4ECF1; --muted:#9BB0BC; --line:#2F4350;
+  --c0:#7AA2F7; --c0-soft:#1A2A4A; --c1:#FB923C; --c1-soft:#3A2416; --hw:#2DD4BF; --hw-soft:#10332F; --c2:#C79BF5; --c2-soft:#2E1F44;
+  --code-bg:#0A1319; --warn:#FDBA74; --warn-bg:#3A2416; --ok:#86EFAC; --ok-bg:#12301D; --bad:#F87171; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:16px;line-height:1.75;margin:0;
+  padding-block:0 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:860px;margin:0 auto}
+header{padding-block:40px 8px}
+.kicker{font-family:var(--font-mono);font-size:13px;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+.kicker a{color:inherit}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.25;margin:8px 0 12px;text-wrap:balance;font-weight:700}
+.lead{color:var(--muted);margin:0;max-width:62ch}
+nav.toc{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0 0}
+nav.toc a{display:block;padding:6px 12px;border:1px solid var(--line);border-radius:6px;color:var(--fg);text-decoration:none;font-size:14px;background:var(--surface)}
+nav.toc a:hover,nav.toc a:focus-visible{border-color:var(--hw);outline:2px solid var(--hw);outline-offset:1px}
+section{margin-top:56px}
+h2{font-size:24px;line-height:1.35;margin:0 0 12px;text-wrap:balance;font-weight:700}
+h3{font-size:18px;margin:28px 0 8px;font-weight:700}
+p{margin:0 0 14px;max-width:68ch}
+ul,ol{margin:0 0 14px;padding-left:22px;max-width:68ch}
+li{margin-bottom:4px}
+code{font-family:var(--font-mono);font-size:.9em;background:var(--surface2);padding:1px 6px;border-radius:4px;overflow-wrap:anywhere}
+.box{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:16px 18px;margin:16px 0}
+.box.warn{background:var(--warn-bg);border-color:var(--warn)} .box.ok{background:var(--ok-bg);border-color:var(--ok)}
+.box > :last-child{margin-bottom:0}
+.label{font-family:var(--font-mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.tablewrap{overflow-x:auto;margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--surface)}
+th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}
+th{background:var(--surface2);font-weight:700;white-space:nowrap}
+td.m{font-family:var(--font-mono);font-size:13.5px}
+.diag{max-width:760px;margin:18px auto}
+.diag svg{display:block;width:100%;height:auto}
+.dg .bx{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+.dg .bx.hw{stroke:var(--hw);fill:var(--hw-soft)} .dg .bx.a{stroke:var(--c0);fill:var(--c0-soft)} .dg .bx.b{stroke:var(--c1);fill:var(--c1-soft)} .dg .bx.c{stroke:var(--c2);fill:var(--c2-soft)}
+.dg .t{font-family:var(--font-body);font-size:13px;fill:var(--fg)}
+.dg .s{font-family:var(--font-mono);font-size:11px;fill:var(--muted)}
+.dg .w{stroke:var(--muted);stroke-width:1.6;fill:none}
+.dg .wh{stroke:var(--hw);stroke-width:2;fill:none}
+.dg .ah{fill:var(--muted)}
+.flow{list-style:none;padding:0;margin:16px 0;display:grid;max-width:none}
+.flow li{display:grid;grid-template-columns:34px 1fr;gap:12px;margin:0;padding:0 0 14px;position:relative}
+.flow li:not(:last-child)::before{content:"";position:absolute;left:16px;top:34px;bottom:0;width:2px;background:var(--line)}
+.flow .n{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-family:var(--font-mono);font-size:14px;font-weight:600;background:var(--surface2);border:2px solid var(--line)}
+.flow li.hw .n{border-color:var(--hw);color:var(--hw)} .flow li.isr .n{border-color:var(--c1);color:var(--c1)} .flow li.cb .n{border-color:var(--c0);color:var(--c0)}
+.flow .tx{min-width:0} .flow .tx b{display:block} .flow .tx span{color:var(--muted);font-size:14.5px}
+.sim{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:18px;margin:16px 0}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 16px;margin:10px 0}
+.ctl label{display:block;font-size:14px;color:var(--muted)}
+.ctl label b{font-family:var(--font-mono);color:var(--fg);font-weight:600}
+.ctl select,.ctl input[type=number]{font-size:15px;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--fg);width:100%;min-height:40px}
+.ctl input[type=range]{width:100%;min-height:32px}
+.regs{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0}
+.stat{border:1px solid var(--line);border-radius:6px;padding:6px 10px;background:var(--bg);min-width:0}
+.stat .k{font-size:12px;color:var(--muted);font-family:var(--font-mono)}
+.stat .v{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.3;overflow-wrap:anywhere}
+.stat.bad .v{color:var(--bad)} .stat.ok .v{color:var(--ok)}
+.wave{border:1px solid var(--line);border-radius:6px;background:var(--bg);margin:8px 0}
+.wave svg{display:block;width:100%;height:auto}
+.calc{font-family:var(--font-mono);font-size:13.5px;line-height:1.65;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 0}
+pre{background:var(--code-bg);color:var(--code-fg);border-radius:8px;padding:14px 16px;overflow-x:auto;margin:0;font-family:var(--font-mono);font-size:13.5px;line-height:1.7;tab-size:2}
+pre code{background:none;padding:0;font-size:inherit;color:inherit}
+.cm{color:var(--code-cmt)} .kw{color:var(--code-kw)} .hl{color:var(--code-hl)}
+.codepair{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;margin:14px 0;align-items:start}
+@media (max-width:760px){.codepair{grid-template-columns:minmax(0,1fr)}}
+.codepair ol{margin:0;padding-left:20px;font-size:15px} .codepair li{margin-bottom:8px}
+.file{font-family:var(--font-mono);font-size:12.5px;color:var(--muted);margin:18px 0 6px}
+details{border:1px solid var(--line);border-radius:8px;background:var(--surface);margin:10px 0}
+summary{cursor:pointer;padding:12px 16px;font-weight:500;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"▸ ";color:var(--hw)} details[open] summary::before{content:"▾ "}
+summary:focus-visible{outline:3px solid var(--fg);outline-offset:-3px;border-radius:8px}
+details .ans{padding:0 16px 14px} details .ans p{margin-bottom:8px}
+footer{margin-top:64px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+footer a{color:var(--c0)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="kicker">STM32 Nucleo-F103RB · Projects · 템플릿 예제설명 · <a href="../README.md">↑ Projects</a></div>
+  <h1>ADC DMA 로거: 타이머가 정하는 샘플 간격과 절반 버퍼</h1>
+  <p class="lead">아날로그 신호를 기록할 때 가장 중요한 것은 값보다 "언제 쟀는가"이다. 샘플 간격이 흔들리면 그 데이터로 주파수나 심박 간격을 계산할 수 없다. 이 템플릿은 02 셸에 타이머 트리거 ADC와 DMA 원형 버퍼를 붙여, 두 채널을 정확한 fs로 재고 CSV 텍스트로 내보낸다.</p>
+  <nav class="toc" aria-label="목차">
+    <a href="#why">1. 왜 타이머 트리거인가</a><a href="#arch">2. 신호 경로</a><a href="#fs">3. fs와 ARR</a><a href="#pp">4. 절반 버퍼</a><a href="#bw">5. 텍스트 대역폭</a><a href="#alias">6. 샘플링 주파수 고르기</a><a href="#isr">7. ISR과 콜백</a><a href="#code">8. 코드 읽기</a><a href="#ext">9. 확장 방법</a><a href="#lab">10. 실험</a><a href="#trouble">11. 트러블슈팅</a><a href="#quiz">12. 확인 문제</a>
+  </nav>
+</header>
+
+<section id="why">
+  <h2>1. 왜 타이머 트리거(timer trigger)인가</h2>
+  <p>ADC 변환을 시작하는 방법은 셋이다. 무엇이 "시작" 신호를 주는지에 따라 샘플 간격의 흔들림(지터, jitter)이 달라진다.</p>
+  <div class="tablewrap"><table>
+    <tr><th>방식</th><th>시작 신호</th><th>샘플 간격</th></tr>
+    <tr><td>소프트웨어 시작</td><td>작업이 <code>HAL_ADC_Start()</code>를 부를 때</td><td>작업 지연만큼 흔들린다. 01의 스케줄러에서는 수 ms까지</td></tr>
+    <tr><td>연속 변환(CONT = 1)</td><td>앞 변환이 끝나면 바로</td><td>변환 시간으로 정해진다. 원하는 fs로 맞추기 어렵다</td></tr>
+    <tr><td><b>타이머 트리거</b></td><td>TIM3 업데이트 이벤트(TRGO)</td><td>타이머 클럭으로 정해진다. CPU가 무엇을 하든 일정하다</td></tr>
+  </table></div>
+  <p>타이머 트리거로 변환하고 DMA가 결과를 메모리에 옮기면, 샘플링 경로에서 CPU가 완전히 빠진다. CPU는 절반 버퍼가 찰 때마다 한 번씩 결과를 가져가기만 하면 된다.</p>
+</section>
+
+<section id="arch">
+  <h2>2. 신호 경로: 타이머 → ADC → DMA → 작업</h2>
+  <div class="diag"><svg class="dg" viewBox="0 0 760 300" role="img" aria-label="TIM3 업데이트가 TRGO로 ADC1을 시작하고, ADC1 결과를 DMA1 채널1이 원형 버퍼에 쓰며, 반/끝 인터럽트의 콜백이 플래그를 세우면 log 작업이 복사해 CSV로 출력하는 경로">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
+    <rect class="bx hw" x="16" y="30" width="150" height="80" rx="8"/>
+    <text class="t" x="91" y="56" text-anchor="middle">TIM3</text>
+    <text class="s" x="91" y="74" text-anchor="middle">100 kHz 눈금</text>
+    <text class="s" x="91" y="92" text-anchor="middle">ARR = 100000/fs − 1</text>
+    <rect class="bx hw" x="214" y="30" width="160" height="80" rx="8"/>
+    <text class="t" x="294" y="56" text-anchor="middle">ADC1 스캔</text>
+    <text class="s" x="294" y="74" text-anchor="middle">CH0 → CH1, 12.75 us</text>
+    <text class="s" x="294" y="92" text-anchor="middle">EXTSEL = TIM3_TRGO</text>
+    <rect class="bx hw" x="422" y="30" width="150" height="80" rx="8"/>
+    <text class="t" x="497" y="56" text-anchor="middle">DMA1 채널1</text>
+    <text class="s" x="497" y="74" text-anchor="middle">ADC1->DR → 버퍼</text>
+    <text class="s" x="497" y="92" text-anchor="middle">원형, HT·TC 인터럽트</text>
+    <rect class="bx" x="610" y="20" width="134" height="100" rx="8"/>
+    <text class="t" x="677" y="44" text-anchor="middle">s_buf[128]</text>
+    <rect class="bx a" x="622" y="56" width="110" height="26" rx="4"/>
+    <text class="s" x="677" y="74" text-anchor="middle">앞 절반 32스캔</text>
+    <rect class="bx c" x="622" y="86" width="110" height="26" rx="4"/>
+    <text class="s" x="677" y="104" text-anchor="middle">뒤 절반 32스캔</text>
+    <path class="wh" d="M166,70 H212" marker-end="url(#ar)"/>
+    <text class="s" x="189" y="62" text-anchor="middle">TRGO</text>
+    <path class="wh" d="M374,70 H420" marker-end="url(#ar)"/>
+    <text class="s" x="397" y="62" text-anchor="middle">EOC</text>
+    <path class="wh" d="M572,70 H608" marker-end="url(#ar)"/>
+    <rect class="bx b" x="300" y="170" width="200" height="64" rx="8"/>
+    <text class="t" x="400" y="194" text-anchor="middle">HT / TC 콜백 (ISR 문맥)</text>
+    <text class="s" x="400" y="214" text-anchor="middle">s_rdy[절반] = 1 만</text>
+    <path class="w" d="M497,110 V140 H400 V168" marker-end="url(#ar)"/>
+    <rect class="bx a" x="550" y="170" width="194" height="100" rx="8"/>
+    <text class="t" x="647" y="194" text-anchor="middle">log 작업 (5 ms)</text>
+    <text class="s" x="647" y="214" text-anchor="middle">절반 복사 → s_rdy = 0</text>
+    <text class="s" x="647" y="232" text-anchor="middle">CSV 32줄 printf</text>
+    <text class="s" x="647" y="250" text-anchor="middle">→ 02의 송신 링</text>
+    <path class="w" d="M500,202 H548" marker-end="url(#ar)"/>
+    <path class="w" d="M677,120 V168" marker-end="url(#ar)"/>
+    <rect class="bx" x="16" y="170" width="230" height="100" rx="8"/>
+    <text class="t" x="131" y="194" text-anchor="middle">ADC 클럭</text>
+    <text class="s" x="131" y="214" text-anchor="middle">PCLK2 64 MHz / 6 = 10.67 MHz</text>
+    <text class="s" x="131" y="232" text-anchor="middle">(55.5 + 12.5) 사이클 = 6.4 us/채널</text>
+    <text class="s" x="131" y="250" text-anchor="middle">최대 14 MHz (데이터시트)</text>
+  </svg></div>
+  <p>하드웨어 세 블록(청록)이 사슬처럼 이어진다. 타이머가 넘칠 때마다 ADC가 두 채널을 차례로 변환하고, 변환이 끝날 때마다 DMA가 결과 하나를 버퍼에 옮긴다. 버퍼 절반이 차면 DMA가 인터럽트를 내고, 콜백은 "이 절반을 가져가도 된다"는 표시만 한다.</p>
+</section>
+
+<section id="fs">
+  <h2>3. fs와 ARR: 원하는 값과 실제 값</h2>
+  <p>TIM3 카운터 클럭은 64 MHz / (PSC + 1) = 64 MHz / 640 = 100 kHz이다. 카운터가 0부터 ARR까지 세고 넘칠 때 업데이트 이벤트가 나므로 fs = 100000 / (ARR + 1)이다. ARR은 정수이므로 100000이 fs로 나누어떨어지지 않으면 실제 fs가 조금 다르다.</p>
+  <div class="sim">
+    <div class="ctl">
+      <label>원하는 fs [Hz]<input type="number" id="fsreq" min="2" max="500" value="300"></label>
+      <label>PSC<select id="psc"><option value="63">63 (1 MHz)</option><option value="639" selected>639 (100 kHz)</option><option value="6399">6399 (10 kHz)</option></select></label>
+    </div>
+    <div class="regs" id="fsstats"></div>
+    <div class="calc" id="fscalc" aria-live="polite"></div>
+  </div>
+  <p>PSC를 63으로 두면 1 us 눈금이라 오차는 작아지지만 ARR이 16비트(최대 65535)이므로 fs가 약 15.3 Hz보다 낮아질 수 없다. 이 템플릿은 2~500 Hz를 다루려고 100 kHz 눈금(PSC 639)을 골랐다.</p>
+</section>
+
+<section id="pp">
+  <h2>4. 절반 버퍼(ping-pong): 언제까지 가져가야 하나</h2>
+  <p>DMA는 128칸 버퍼를 원형으로 돈다. 앞 절반(64칸 = 32스캔)이 차면 HT 인터럽트, 뒤 절반이 차면 TC 인터럽트를 내고 다시 앞으로 돌아간다.</p>
+  <ol class="flow">
+    <li class="hw"><div class="n">1</div><div class="tx"><b>HT: 앞 절반이 찼다</b><span>DMA는 이제 뒤 절반을 쓴다. 앞 절반은 그동안 그대로 있다. 콜백이 <code>s_rdy[0] = 1</code>.</span></div></li>
+    <li class="cb"><div class="n">2</div><div class="tx"><b>log 작업이 앞 절반을 복사한다</b><span>5 ms 안에 차례가 오면 64개 값을 지역 배열에 복사하고 <code>s_rdy[0] = 0</code>. 그 뒤 천천히 CSV로 찍는다.</span></div></li>
+    <li class="hw"><div class="n">3</div><div class="tx"><b>TC: 뒤 절반이 찼다 → 앞 절반 덮어쓰기 시작</b><span>이때 <code>s_rdy[0]</code>이 아직 1이면 복사가 늦은 것이다. 콜백이 <code>overrun</code>을 센다.</span></div></li>
+  </ol>
+  <p>따라서 마감은 "절반 하나가 차는 시간" T<sub>half</sub> = 32 / fs이다. 아래에서 처리에 걸리는 시간과 작업 지연을 바꾸며 시간축을 본다. 위 줄은 DMA가 쓰는 절반, 아래 줄은 log 작업이 복사하는 시점과 출력하는 구간이다.</p>
+  <div class="sim">
+    <div class="ctl">
+      <label>fs <b id="pfs_v">100</b> Hz<input type="range" id="pfs" min="10" max="500" step="10" value="100"></label>
+      <label>복사 전 지연(다른 작업이 붙잡는 시간) <b id="plat_v">5</b> ms<input type="range" id="plat" min="0" max="400" step="5" value="5"></label>
+      <label>절반 하나의 출력 시간 <b id="pdur_v">40</b> ms<input type="range" id="pdur" min="1" max="400" step="1" value="40"></label>
+    </div>
+    <div class="wave"><svg id="ppsvg" viewBox="0 0 760 150" role="img" aria-label="DMA 절반 채움과 log 작업 처리의 시간축"></svg></div>
+    <div class="regs" id="ppstats"></div>
+    <div class="calc" id="ppcalc" aria-live="polite"></div>
+  </div>
+  <p>복사를 맨 앞에서 하므로 마감을 지키는 것은 "복사 시작"이다. 출력 시간이 길어도 T<sub>half</sub>보다 짧으면 다음 절반 차례가 오기 전에 끝난다. 출력 시간이 T<sub>half</sub>보다 길면 처리가 점점 밀려 결국 복사가 마감을 넘는다. 이것은 평균 처리량 문제라 버퍼를 키워도 해결되지 않는다.</p>
+</section>
+
+<section id="bw">
+  <h2>5. 텍스트 출력의 대역폭</h2>
+  <p>CSV는 사람이 읽기 쉽지만 같은 정보를 이진수보다 2~3배 많은 바이트로 보낸다. 115200 bps 선로는 초당 11520 B(10비트 프레임)를 보낼 수 있다. 시각 열은 기록이 길어질수록 자릿수가 늘어난다는 점도 주의한다.</p>
+  <div class="sim">
+    <div class="ctl">
+      <label>fs <b id="bfs_v">100</b> Hz<input type="range" id="bfs" min="2" max="500" step="1" value="100"></label>
+      <label>시각 열(tcol)<select id="btcol"><option value="1" selected>켬</option><option value="0">끔</option></select></label>
+      <label>단위(unit)<select id="bunit"><option value="0" selected>count (0~4095)</option><option value="1">mV (0~3300)</option></select></label>
+      <label>기록 경과 시간<select id="bel"><option value="5">5 s</option><option value="100" selected>100 s</option><option value="1000">1000 s</option><option value="20000">20000 s</option></select></label>
+    </div>
+    <div class="regs" id="bwstats"></div>
+    <div class="calc" id="bwcalc" aria-live="polite"></div>
+  </div>
+</section>
+
+<section id="alias">
+  <h2>6. 샘플링 주파수 고르기: 앨리어싱</h2>
+  <p>fs로 샘플링하면 fs/2(나이퀴스트 주파수, Nyquist frequency)보다 높은 성분은 낮은 주파수로 접혀 보인다(앨리어싱, aliasing). 접힌 성분은 샘플만 보고는 진짜와 구별할 수 없으므로, ADC 앞에 아날로그 저역통과 필터를 두어 미리 없애야 한다. 아래에서 신호 주파수와 fs를 바꿔 본다. 회색은 실제 신호, 점은 샘플, 주황은 샘플이 보여 주는 주파수이다.</p>
+  <div class="sim">
+    <div class="ctl">
+      <label>신호 주파수 <b id="af_v">60</b> Hz<input type="range" id="af" min="1" max="600" step="1" value="60"></label>
+      <label>fs <b id="afs_v">100</b> Hz<input type="range" id="afs" min="10" max="500" step="10" value="100"></label>
+    </div>
+    <div class="wave"><svg id="alsvg" viewBox="0 0 760 150" role="img" aria-label="실제 정현파와 샘플, 겉보기 주파수"></svg></div>
+    <div class="calc" id="alcalc" aria-live="polite"></div>
+  </div>
+  <p>기본값은 60 Hz 전원 잡음을 fs 100 Hz로 잰 경우이다. 나이퀴스트 주파수 50 Hz를 넘으므로 40 Hz 성분으로 접혀 보인다. 생체신호 기록에서 흔히 마주치는 함정이다.</p>
+</section>
+
+<section id="isr">
+  <h2>7. ISR과 콜백</h2>
+  <div class="tablewrap"><table>
+    <tr><th>구분</th><th>함수</th><th>위치</th><th>하는 일</th></tr>
+    <tr><td>ISR</td><td class="m">DMA1_Channel1_IRQHandler</td><td class="m">stm32f1xx_it.c</td><td><code>HAL_DMA_IRQHandler()</code>가 <code>DMA1->ISR</code>의 HTIF1·TCIF1을 보고 콜백으로 갈라진다</td></tr>
+    <tr><td>HAL 콜백</td><td class="m">HAL_ADC_ConvHalfCpltCallback</td><td class="m">app_adclog.c</td><td>뒤 절반이 복사 전이면 <code>overrun</code>, 앞 절반 준비 표시</td></tr>
+    <tr><td>HAL 콜백</td><td class="m">HAL_ADC_ConvCpltCallback</td><td class="m">app_adclog.c</td><td>앞 절반이 복사 전이면 <code>overrun</code>, 뒤 절반 준비 표시</td></tr>
+    <tr><td>ISR / 콜백</td><td class="m">USART2_IRQHandler, UART 콜백 3개</td><td class="m">stm32f1xx_it.c, app_cli.c</td><td>02와 같다</td></tr>
+    <tr><td>main 루프</td><td class="m">adclog_poll</td><td class="m">app_adclog.c</td><td>복사, 서식, 출력</td></tr>
+  </table></div>
+  <p>ADC 변환 완료(EOC)마다 인터럽트가 나지 않는다는 점에 주목한다. 결과를 옮기는 것은 DMA이고, CPU는 32스캔(64값)마다 한 번 깨어난다. fs 500 Hz에서도 인터럽트는 초당 약 31회이다.</p>
+</section>
+
+<section id="code">
+  <h2>8. 코드 읽기</h2>
+  <div class="file">Core/Src/app_adclog.c — 콜백 두 개</div>
+  <div class="codepair">
+<pre><code><span class="kw">void</span> HAL_ADC_ConvHalfCpltCallback(...) {
+  <span class="kw">if</span> (s_rdy[1]) s_st.overrun++;
+  s_rdy[0] = 1;
+}
+<span class="kw">void</span> HAL_ADC_ConvCpltCallback(...) {
+  <span class="kw">if</span> (s_rdy[0]) s_st.overrun++;
+  s_rdy[1] = 1;
+}</code></pre>
+    <ol><li>HT 순간 DMA는 뒤 절반을 덮어쓰기 시작한다. 그 절반이 아직 복사 전(<code>s_rdy[1] = 1</code>)이면 데이터가 섞인다. 그래서 반대쪽 플래그를 본다.</li><li>플래그는 절반마다 따로 둔다. ISR은 1만, main은 0만 쓰므로 읽고-고치고-쓰기 경쟁이 없다.</li></ol>
+  </div>
+  <div class="file">Core/Src/app_adclog.c — adclog_poll()</div>
+  <div class="codepair">
+<pre><code><span class="kw">if</span> (!s_run || !s_rdy[s_next]) <span class="kw">return</span>;
+uint16_t blk[64];
+memcpy(blk, &amp;s_buf[s_next * 64], <span class="kw">sizeof</span> blk);
+s_rdy[s_next] = 0;
+s_next ^= 1;
+<span class="kw">for</span> (i = 0; i &lt; 32; i++, s_n++) {
+  uint64_t t = (uint64_t)s_n * tick;  <span class="cm">/* 10 us */</span>
+  printf(<span class="hl">"%lu.%02lu,%lu,%lu\n"</span>, t/100, t%100, a0, a1);
+}</code></pre>
+    <ol><li>먼저 복사하고 플래그를 내린다. 복사는 수 us면 끝나므로 마감을 지키기 쉽다.</li><li><code>s_next</code>로 앞·뒤를 번갈아 처리한다. 처리 순서가 데이터 순서와 같다.</li><li>시각은 샘플 번호 × 샘플 간격이다. 하드웨어 타이머가 간격을 보장하므로 <code>HAL_GetTick()</code>을 찍는 것보다 정확하다.</li><li>printf는 02의 송신 링에 넣는다. 선로가 바쁘면 여기서 기다릴 수 있다(5절).</li></ol>
+  </div>
+  <div class="file">Core/Src/app_adclog.c — adclog_start()</div>
+  <div class="codepair">
+<pre><code>adclog_stop();
+s_rdy[0] = s_rdy[1] = 0; s_next = 0; s_n = 0;
+__HAL_TIM_SET_COUNTER(s_htim, 0);
+HAL_ADC_Start_DMA(s_hadc, (uint32_t *)s_buf, 128);
+printf(<span class="hl">"# fs=...\n"</span>); printf(<span class="hl">"t_ms,a0,a1\n"</span>);
+HAL_TIM_Base_Start(s_htim);</code></pre>
+    <ol><li>정지(TIM3 → ADC·DMA) 후 상태를 모두 0으로 돌린다.</li><li><code>Start_DMA</code>가 CNDTR을 128로 다시 채우므로 DMA가 버퍼 처음부터 쓴다.</li><li>머리글을 먼저 찍고 마지막에 타이머를 켠다. 첫 샘플은 1/fs 뒤에 변환된다.</li></ol>
+  </div>
+</section>
+
+<section id="ext">
+  <h2>9. 이 템플릿을 확장하는 법</h2>
+  <ol>
+    <li><b>채널 추가</b>: CubeMX에서 ADC1의 Number Of Conversion과 Rank를 늘리고 <code>ADCLOG_NCH</code>를 맞춘다. 스캔 시간(채널당 6.4 us)과 출력 바이트가 함께 는다.</li>
+    <li><b>블록 처리</b>: 평균·이동평균·최대값은 <code>blk[]</code>를 복사한 직후에 계산한다. 처리 + 출력 시간 &lt; 32/fs를 지킨다.</li>
+    <li><b>출력 줄이기</b>: 원시 값 대신 블록마다 요약값(평균, RMS) 한 줄만 보내면 대역폭이 1/32로 준다.</li>
+    <li><b>더 높은 fs·실시간 분석</b>: 06 템플릿이 같은 경로에 이진 프레임과 교체형 분석 알고리즘을 얹는다.</li>
+  </ol>
+</section>
+
+<section id="lab">
+  <h2>10. 실험</h2>
+  <h3>실험 A. 가변저항 기록</h3>
+  <p>A0에 가변저항(3.3 V–GND)을 연결하고 <code>start</code>. 노브를 돌리며 a0이 0~4095로 변하는지 본다. <code>set unit 1</code>로 mV 단위를 확인한다.</p>
+  <h3>실험 B. 샘플 간격 확인</h3>
+  <p>AD2 W1(또는 함수 발생기)으로 A0에 10 Hz 정현파(1.65 V ± 1 V)를 넣고 fs 100 Hz로 기록한다. 터미널 로그를 CSV로 저장해 엑셀이나 Python으로 그리고, 한 주기가 10샘플인지 본다.</p>
+  <h3>실험 C. 앨리어싱</h3>
+  <p>같은 신호를 60 Hz로 바꾸고 fs 100 Hz로 기록한다. 그래프가 40 Hz처럼 보이는지 6절 시뮬레이터와 비교한다. fs를 500 Hz로 올려 다시 본다.</p>
+  <h3>실험 D. 대역폭 한계</h3>
+  <p><code>set fs 500</code>, <code>start</code> 후 1~2분 기다렸다가 <code>stat</code>을 두 번 친다. 두 번째 <code>line load</code>와 <code>uart tx wait</code>, <code>overrun</code>을 기록한다. <code>set tcol 0</code>으로 바꿔 다시 비교한다.</p>
+  <h3>실험 E. 마감 넘기기</h3>
+  <p><code>adclog_poll()</code>의 복사 앞에 <code>HAL_Delay(400);</code>을 넣고 fs 100 Hz로 기록한다(T<sub>half</sub> = 320 ms). <code>overrun</code>이 느는지 확인한다. 4절 시뮬레이터에서 같은 조건을 재현한다. IWDG 타임아웃(최단 0.67 s)보다 짧게 둔다. 원래대로 되돌린다.</p>
+</section>
+
+<section id="trouble">
+  <h2>11. 트러블슈팅</h2>
+  <div class="tablewrap"><table>
+    <tr><th>증상</th><th>원인과 조치</th></tr>
+    <tr><td><code>start</code> 후 아무 데이터도 안 나온다</td><td>TIM3 TRGO가 ADC로 가지 않는다. <code>MX_TIM3_Init()</code>의 <code>MasterOutputTrigger = TIM_TRGO_UPDATE</code>와 ADC의 <code>ExternalTrigConv = ADC_EXTERNALTRIGCONV_T3_TRGO</code>를 본다. DMA 인터럽트(<code>MX_DMA_Init</code>의 NVIC)가 켜졌는지도 본다</td></tr>
+    <tr><td>값이 0~4095 사이를 마구 오간다</td><td>입력이 떠 있다. 신호원과 GND를 함께 연결한다</td></tr>
+    <tr><td>두 채널 값이 서로 따라간다</td><td>신호원 임피던스가 높아 샘플링 커패시터가 다 충전되지 않는다. 샘플링 시간(55.5 사이클)을 늘리거나 버퍼 증폭기를 둔다</td></tr>
+    <tr><td><code>overrun</code>이 는다</td><td>출력이 선로 용량을 넘었거나(5절) 다른 작업이 루프를 오래 붙잡는다(4절). fs를 낮추거나 <code>tcol 0</code>, 또는 06의 이진 프레임으로 간다</td></tr>
+    <tr><td>fs가 요청값과 다르다</td><td>정상이다. 100000/fs가 정수가 아니면 ARR 반올림 때문에 다르다(3절). 셸이 실제 값을 알려 준다</td></tr>
+    <tr><td>플로터 그래프에 이상한 점이 섞인다</td><td>기록 중 입력한 명령의 에코·응답이 CSV 사이에 섞였다. 기록 중에는 명령을 줄인다</td></tr>
+  </table></div>
+</section>
+
+<section id="quiz">
+  <h2>12. 확인 문제</h2>
+  <details><summary>Q1. fs = 250 Hz일 때 TIM3 ARR과 실제 fs, 절반 버퍼 마감(T<sub>half</sub>)은?</summary><div class="ans"><p>ARR = 100000 / 250 − 1 = 399. 실제 fs = 100000 / 400 = 250.00 Hz(나누어떨어짐). T<sub>half</sub> = 32 / 250 = 128 ms. 복사는 HT·TC 후 128 ms 안에 시작해야 한다.</p></div></details>
+  <details><summary>Q2. overrun 검사를 "같은 절반이 다시 준비됐을 때"(HT 콜백에서 <code>s_rdy[0]</code>)가 아니라 "반대쪽"(HT 콜백에서 <code>s_rdy[1]</code>)으로 하는 이유는?</summary><div class="ans"><p>데이터가 망가지기 시작하는 순간을 잡기 위해서이다. HT 순간 DMA는 뒤 절반을 덮어쓰기 시작한다. 이때 뒤 절반이 아직 복사 전이면 이미 섞이기 시작한 것이다. 같은 절반을 검사하면 그보다 T<sub>half</sub> 늦게, 즉 데이터가 이미 다 덮인 뒤에야 알게 되고, 그 사이 섞인 블록 하나를 놓친다.</p></div></details>
+  <details><summary>Q3. 시각 열을 켜고 fs 500 Hz로 100 s 넘게 기록했다. 한 줄이 약 21 B라면 선로 사용률은? 무엇이 먼저 나빠지나?</summary><div class="ans"><p>21 B × 500 = 10500 B/s, 115200 bps 용량 11520 B/s의 약 91 %이다. 셸 응답까지 더하면 거의 꽉 찬다. 송신 링(1 KB)이 차서 <code>log</code> 작업이 printf 안에서 기다리게 되고(<code>uart tx wait</code> 증가), 기다림이 T<sub>half</sub>(64 ms)를 넘으면 <code>overrun</code>이 생긴다. 시각 열을 끄면(약 11 B) 48 %로 내려간다.</p></div></details>
+  <details><summary>Q4. 120 Hz 성분이 섞인 신호를 fs 100 Hz로 샘플링하면 몇 Hz로 보이나?</summary><div class="ans"><p>겉보기 주파수 = |f − k·fs|의 최솟값(k는 정수). |120 − 100| = 20 Hz. 120 Hz 성분이 20 Hz 신호처럼 보인다. 샘플만으로는 진짜 20 Hz와 구별할 수 없으므로 ADC 앞의 아날로그 저역통과 필터로 fs/2(50 Hz) 이상을 미리 줄여야 한다.</p></div></details>
+  <details><summary>Q5. 콜백 안에서 바로 printf로 CSV 32줄을 찍으면 어떤 문제가 생기나?</summary><div class="ans"><p>세 가지이다. ① 콜백은 DMA 인터럽트(우선순위 1) 안이라 같은 우선순위의 USART2 인터럽트가 실행되지 못하고, 송신 링이 비지 않는다. 640 B가 1 KB 링에 다 들어가지 못하면 02의 <code>cli_putc()</code>는 ISR 안에서는 기다리지 않고 글자를 버린다(<code>tx_drop</code>). ② 송신 링의 머리를 ISR과 main이 함께 쓰게 되어 02의 "생산자 하나" 규칙이 깨진다. ③ ISR이 수 ms 걸리면 SysTick보다 낮은 다른 인터럽트가 모두 늦어진다. 콜백은 플래그만 세운다.</p></div></details>
+  <details><summary>Q6. ADC 클럭 10.67 MHz, 샘플링 시간 55.5 사이클로 2채널을 스캔한다. fs의 이론적 상한은? 실제 상한을 정하는 것은?</summary><div class="ans"><p>한 스캔 = 2 × (55.5 + 12.5) / 10.67 MHz ≈ 12.75 us이므로 이론적으로는 약 78 kHz까지 트리거를 받을 수 있다. 실제 상한은 출력이다. CSV 텍스트로는 115200 bps가 수백 Hz에서 막힌다. ADC 자체가 아니라 데이터를 내보내는 경로가 병목이다. 이것이 06에서 이진 프레임을 쓰는 이유이다.</p></div></details>
+</section>
+
+<section>
+  <h2>정리</h2>
+  <div class="box ok">
+    <ol>
+      <li><b>샘플 간격은 하드웨어 타이머가 정한다.</b> TIM3 업데이트 → TRGO → ADC 시작. fs = 100000/(ARR+1), 예: 250 Hz → ARR 399. 정수 나눗셈이 아니면 실제 fs가 다르다(300 Hz → 300.30 Hz).</li>
+      <li><b>절반 버퍼의 마감은 T<sub>half</sub> = 32/fs.</b> HT·TC 콜백은 플래그만 세우고, 작업이 그 시간 안에 복사한다. 100 Hz에서 320 ms, 500 Hz에서 64 ms. 덮어쓰기가 시작되는 순간(반대쪽 콜백)에 overrun을 검사한다.</li>
+      <li><b>평균 처리량이 마감보다 중요하다.</b> 절반 하나의 처리·출력 시간이 T<sub>half</sub>보다 길면 버퍼를 키워도 결국 밀린다.</li>
+      <li><b>텍스트 출력은 선로가 병목이다.</b> 115200 bps = 11520 B/s. 21 B 줄 × 500 Hz = 91 %. 시각 열을 끄거나 fs를 낮추거나 이진 프레임(06)으로 간다.</li>
+      <li><b>fs/2보다 높은 성분은 접힌다.</b> 겉보기 주파수 = |f − k·fs|의 최솟값. 60 Hz를 fs 100 Hz로 재면 40 Hz로 보인다. ADC 앞 저역통과 필터가 필요하다.</li>
+    </ol>
+  </div>
+  <p>한 걸음 더: ADC 블록 내부(샘플링 커패시터, 스캔 순서, 트리거 선택기)는 <code>Examples/03_ADC</code> 개념설명에서 다룬다. DMA 채널과 원형 모드는 <code>Examples/07_DMA</code>를 본다.</p>
+</section>
+
+<footer>
+  <p>Projects/03_ADC_DMA_Logger · 계층 HAL · 근거: RM0008(ADC, DMA, TIM 범용 타이머), DS5319(ADC 클럭 최대 14 MHz). 실보드 확인 못함.</p>
+  <p><a href="README.md">README</a> · <a href="../README.md">Projects 목록</a> · 이전: <a href="../02_UART_CLI_Shell/UART_CLI_Shell%20예제설명.html">02_UART_CLI_Shell</a> · 다음 템플릿: <a href="../04_FSM_Controller_c/README.md">04_FSM_Controller_c</a></p>
+</footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  function $(id){ return document.getElementById(id); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, txt){ var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (txt != null) e.textContent = txt; return e; }
+  function css(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+  function stat(box, k, v, cls){ var d = document.createElement("div"); d.className = "stat" + (cls ? " " + cls : ""); d.innerHTML = '<div class="k">' + k + '</div><div class="v">' + v + '</div>'; box.appendChild(d); }
+  function clr(svg){ while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function txt(svg, x, y, s, anchor){ svg.appendChild(el("text", {x:x, y:y, "text-anchor":anchor || "middle", "font-size":10, "font-family":"JetBrains Mono,monospace", fill:css("--muted")}, s)); }
+
+  /* ---------- 3. fs와 ARR ---------- */
+  function fsCalc(){
+    var req = +$("fsreq").value || 0, psc = +$("psc").value, tick = 64e6 / (psc + 1);
+    var b = $("fsstats"); b.innerHTML = "";
+    var arr = Math.round(tick / req) - 1, ok = req > 0 && arr >= 0 && arr <= 65535;
+    var arrT = Math.floor(tick / Math.max(req, 1e-9)) - 1;   /* 펌웨어: 정수 나눗셈 (버림) */
+    if (!ok || arrT > 65535){
+      stat(b, "ARR", arrT > 65535 ? arrT + " > 65535" : "—", "bad");
+      $("fscalc").textContent = "카운터 클럭 " + (tick / 1000).toFixed(tick < 1e5 ? 1 : 0) + " kHz에서 ARR이 16비트를 넘는다. 이 PSC로 낼 수 있는 최저 fs = " + (tick / 65536).toFixed(2) + " Hz.";
+      return;
+    }
+    var act = tick / (arrT + 1), err = (act - req) / req * 1e6;
+    stat(b, "TIM3->ARR", arrT);
+    stat(b, "실제 fs", act.toFixed(3) + " Hz", Math.abs(err) > 1000 ? "bad" : "ok");
+    stat(b, "오차", (err >= 0 ? "+" : "") + err.toFixed(0) + " ppm");
+    stat(b, "T_half (32스캔)", (32 / act * 1000).toFixed(1) + " ms");
+    $("fscalc").textContent =
+      "카운터 클럭 = 64 MHz / (PSC + 1) = 64 MHz / " + (psc + 1) + " = " + (tick >= 1e6 ? (tick / 1e6) + " MHz" : (tick / 1000) + " kHz") + "\n" +
+      "ARR = 클럭 / fs − 1 = " + tick + " / " + req + " − 1 = " + (tick / req - 1).toFixed(3) + " → 정수 나눗셈 " + arrT + "\n" +
+      "실제 fs = " + tick + " / (" + arrT + " + 1) = " + act.toFixed(4) + " Hz\n" +
+      "스캔 한 번(2채널) 12.75 us vs 샘플 간격 " + (1e6 / act).toFixed(1) + " us";
+  }
+  $("fsreq").addEventListener("input", fsCalc); $("psc").addEventListener("change", fsCalc);
+
+  /* ---------- 4. 절반 버퍼 시간축 ---------- */
+  function ppSim(){
+    var fs = +$("pfs").value, lat = +$("plat").value, dur = +$("pdur").value;
+    $("pfs_v").textContent = fs; $("plat_v").textContent = lat; $("pdur_v").textContent = dur;
+    var Th = 32 / fs * 1000, N = 60, ready = [], copyT = [], endT = [], over = 0, firstOver = -1, busyUntil = 0;
+    for (var k = 0; k < N; k++){
+      ready[k] = (k + 1) * Th;
+      var start = Math.max(ready[k] + lat, busyUntil);
+      copyT[k] = start; endT[k] = start + dur; busyUntil = endT[k];
+      if (start > ready[k] + Th){ over++; if (firstOver < 0) firstOver = k; }
+    }
+    var VIEW = Math.max(6 * Th, 300), svg = $("ppsvg"); clr(svg);
+    var x0 = 70, x1 = 750, sx = function(ms){ return x0 + (x1 - x0) * ms / VIEW; };
+    txt(svg, 4, 34, "DMA 쓰기", "start"); txt(svg, 4, 94, "log 작업", "start");
+    for (var h = 0; h * Th < VIEW; h++){
+      var a = sx(h * Th), w = Math.min(sx((h + 1) * Th), x1) - a;
+      svg.appendChild(el("rect", {x:a, y:20, width:Math.max(w, 1), height:22, fill:css(h % 2 ? "--c2-soft" : "--c0-soft"), stroke:css(h % 2 ? "--c2" : "--c0"), "stroke-width":1}));
+      if (w > 30) txt(svg, a + w / 2, 35, h % 2 ? "뒤" : "앞");
+    }
+    for (k = 0; k < N && ready[k] < VIEW; k++){
+      var bad = copyT[k] > ready[k] + Th, col = css(k % 2 ? "--c2" : "--c0");
+      svg.appendChild(el("line", {x1:sx(ready[k]), y1:44, x2:sx(ready[k]), y2:78, stroke:css("--muted"), "stroke-dasharray":"2 2"}));
+      if (copyT[k] < VIEW){
+        svg.appendChild(el("rect", {x:sx(copyT[k]), y:80, width:Math.max(1.5, Math.min(sx(endT[k]), x1) - sx(copyT[k])), height:22, fill:col, opacity:0.55}));
+        svg.appendChild(el("circle", {cx:sx(copyT[k]), cy:91, r:4, fill: bad ? css("--bad") : col}));
+      }
+    }
+    for (var g = 0; g <= VIEW; g += VIEW / 6) txt(svg, sx(g), 132, g.toFixed(0) + " ms");
+    var b = $("ppstats"); b.innerHTML = "";
+    stat(b, "T_half (마감)", Th.toFixed(1) + " ms");
+    stat(b, "첫 복사 지연", (copyT[0] - ready[0]).toFixed(1) + " ms", copyT[0] - ready[0] > Th ? "bad" : "ok");
+    stat(b, "overrun (" + N + "절반 중)", over, over ? "bad" : "ok");
+    stat(b, "처리 부하 = 출력/T_half", (dur / Th * 100).toFixed(0) + " %", dur > Th ? "bad" : "ok");
+    $("ppcalc").textContent =
+      "T_half = 32 / fs = 32 / " + fs + " = " + Th.toFixed(1) + " ms. 복사는 준비 후 이 시간 안에 시작해야 한다.\n" +
+      (dur > Th ? "출력 시간(" + dur + " ms)이 T_half보다 길다 → 처리가 매번 " + (dur - Th).toFixed(1) + " ms씩 밀려 " + (firstOver >= 0 ? (firstOver + 1) + "번째 절반부터 overrun" : "곧 overrun") + ". 버퍼를 키워도 해결되지 않는다."
+                : (lat > Th ? "복사 전 지연(" + lat + " ms)이 T_half보다 길다 → 매 절반 overrun." : "출력과 지연이 모두 마감 안에 있다 → overrun 없음."));
+  }
+  ["pfs","plat","pdur"].forEach(function(i){ $(i).addEventListener("input", ppSim); });
+
+  /* ---------- 5. 대역폭 ---------- */
+  function bwCalc(){
+    var fs = +$("bfs").value, tcol = +$("btcol").value, unit = +$("bunit").value, elT = +$("bel").value;
+    $("bfs_v").textContent = fs;
+    var tms = elT * 1000, tLen = tcol ? String(Math.floor(tms)).length + 3 + 1 : 0;  /* "12345.67" + ',' */
+    var vLen = unit ? 4 : 4;                                                        /* 최대 자릿수 (4095, 3300) */
+    var line = tLen + vLen + 1 + vLen + 2;                                           /* a0 , a1 \r\n */
+    var bps = line * fs, cap = 11520, load = bps / cap * 100;
+    var halfBytes = line * 32, halfMs = halfBytes * 10 / 115200 * 1000, Th = 32 / fs * 1000;
+    var b = $("bwstats"); b.innerHTML = "";
+    stat(b, "한 줄 (최대)", line + " B");
+    stat(b, "초당", bps.toFixed(0) + " B/s");
+    stat(b, "선로 사용률", load.toFixed(0) + " %", load > 80 ? "bad" : "ok");
+    stat(b, "절반 출력 / T_half", halfMs.toFixed(0) + " / " + Th.toFixed(0) + " ms", halfMs > Th ? "bad" : "ok");
+    $("bwcalc").textContent =
+      "한 줄 = " + (tcol ? "시각 " + (tLen - 1) + "자 + ',' + " : "") + "a0 4자 + ',' + a1 4자 + \\r\\n = " + line + " B (값이 4자리일 때)\n" +
+      "초당 = " + line + " × " + fs + " = " + bps + " B/s,  115200 bps 용량 = 11520 B/s → " + load.toFixed(1) + " %\n" +
+      (load > 100 ? "용량을 넘는다 → 송신 링이 차고 log 작업이 기다리다 overrun이 난다." :
+       load > 80 ? "80 %를 넘는다 → 셸 응답이 겹치면 기다림이 생긴다. 시각 열을 끄거나 fs를 낮춘다." : "여유가 있다.");
+  }
+  $("bfs").addEventListener("input", bwCalc); ["btcol","bunit","bel"].forEach(function(i){ $(i).addEventListener("change", bwCalc); });
+
+  /* ---------- 6. 앨리어싱 ---------- */
+  function alias(){
+    var f = +$("af").value, fs = +$("afs").value;
+    $("af_v").textContent = f; $("afs_v").textContent = fs;
+    var k = Math.round(f / fs), fa = Math.abs(f - k * fs);
+    var svg = $("alsvg"); clr(svg);
+    var T = 0.1, x0 = 10, x1 = 750, sx = function(t){ return x0 + (x1 - x0) * t / T; }, sy = function(v){ return 70 - 50 * v; };
+    var d = "", i, t;
+    for (i = 0; i <= 1400; i++){ t = T * i / 1400; d += (i ? " L" : "M") + sx(t).toFixed(1) + "," + sy(Math.sin(2 * Math.PI * f * t)).toFixed(1); }
+    svg.appendChild(el("path", {d:d, fill:"none", stroke:css("--line"), "stroke-width":1.4}));
+    /* 겉보기 신호: 샘플을 지나는 fa 정현파 (위상·부호 맞춤) */
+    var sgn = (f - k * fs) >= 0 ? 1 : -1, d2 = "";
+    for (i = 0; i <= 700; i++){ t = T * i / 700; d2 += (i ? " L" : "M") + sx(t).toFixed(1) + "," + sy(sgn * Math.sin(2 * Math.PI * fa * t)).toFixed(1); }
+    svg.appendChild(el("path", {d:d2, fill:"none", stroke:css("--c1"), "stroke-width":1.8, opacity:0.85}));
+    for (t = 0; t <= T + 1e-9; t += 1 / fs) svg.appendChild(el("circle", {cx:sx(t), cy:sy(Math.sin(2 * Math.PI * f * t)), r:3.2, fill:css("--c0")}));
+    txt(svg, x1, 140, "100 ms", "end");
+    $("alcalc").textContent =
+      "나이퀴스트 주파수 = fs / 2 = " + (fs / 2) + " Hz\n" +
+      "겉보기 주파수 = |f − k·fs| (k = round(f/fs) = " + k + ") = |" + f + " − " + (k * fs) + "| = " + fa + " Hz\n" +
+      (f > fs / 2 ? "신호가 fs/2보다 높다 → " + fa + " Hz로 접혀 보인다(앨리어싱)." : "신호가 fs/2 이하 → 제 주파수로 보인다.");
+  }
+  ["af","afs"].forEach(function(i){ $(i).addEventListener("input", alias); });
+
+  function all(){ fsCalc(); ppSim(); bwCalc(); alias(); }
+  all();
+  if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", all);
+})();
+</script>
+</body>
+</html>

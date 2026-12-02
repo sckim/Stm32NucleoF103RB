@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Biosignal_Sampler 예제설명</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* Projects 템플릿 예제설명 공통 토큰 (Examples 예제설명과 같은 체계).
+   색 고정: 작업 A=파랑, 작업 B=주황, 작업 C=보라, 하드웨어/워치독=청록. */
+:root{
+  --bg:#F2F5F7; --surface:#FFFFFF; --surface2:#E7ECF0; --fg:#14222C; --muted:#52636F; --line:#CBD5DC;
+  --c0:#1D4ED8; --c0-soft:#DCE6FB; --c1:#C2410C; --c1-soft:#FDE6DA; --hw:#0F766E; --hw-soft:#D5F0EC; --c2:#7E22CE; --c2-soft:#EEDFFB;
+  --code-bg:#0F1B24; --code-fg:#D7E3EA; --code-cmt:#7F95A3; --code-kw:#8CC7F5; --code-hl:#F3B27A;
+  --warn:#9A3412; --warn-bg:#FFF1E6; --ok:#166534; --ok-bg:#E4F5EA; --bad:#B91C1C;
+  --font-body:"Noto Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,Consolas,"Courier New",monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E171E; --surface:#16232C; --surface2:#1E2F3A; --fg:#E4ECF1; --muted:#9BB0BC; --line:#2F4350;
+  --c0:#7AA2F7; --c0-soft:#1A2A4A; --c1:#FB923C; --c1-soft:#3A2416; --hw:#2DD4BF; --hw-soft:#10332F; --c2:#C79BF5; --c2-soft:#2E1F44;
+  --code-bg:#0A1319; --warn:#FDBA74; --warn-bg:#3A2416; --ok:#86EFAC; --ok-bg:#12301D; --bad:#F87171; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E171E; --surface:#16232C; --surface2:#1E2F3A; --fg:#E4ECF1; --muted:#9BB0BC; --line:#2F4350;
+  --c0:#7AA2F7; --c0-soft:#1A2A4A; --c1:#FB923C; --c1-soft:#3A2416; --hw:#2DD4BF; --hw-soft:#10332F; --c2:#C79BF5; --c2-soft:#2E1F44;
+  --code-bg:#0A1319; --warn:#FDBA74; --warn-bg:#3A2416; --ok:#86EFAC; --ok-bg:#12301D; --bad:#F87171; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:16px;line-height:1.75;margin:0;
+  padding-block:0 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:860px;margin:0 auto}
+header{padding-block:40px 8px}
+.kicker{font-family:var(--font-mono);font-size:13px;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+.kicker a{color:inherit}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.25;margin:8px 0 12px;text-wrap:balance;font-weight:700}
+.lead{color:var(--muted);margin:0;max-width:62ch}
+nav.toc{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0 0}
+nav.toc a{display:block;padding:6px 12px;border:1px solid var(--line);border-radius:6px;color:var(--fg);text-decoration:none;font-size:14px;background:var(--surface)}
+nav.toc a:hover,nav.toc a:focus-visible{border-color:var(--hw);outline:2px solid var(--hw);outline-offset:1px}
+section{margin-top:56px}
+h2{font-size:24px;line-height:1.35;margin:0 0 12px;text-wrap:balance;font-weight:700}
+h3{font-size:18px;margin:28px 0 8px;font-weight:700}
+p{margin:0 0 14px;max-width:68ch}
+ul,ol{margin:0 0 14px;padding-left:22px;max-width:68ch}
+li{margin-bottom:4px}
+code{font-family:var(--font-mono);font-size:.9em;background:var(--surface2);padding:1px 6px;border-radius:4px;overflow-wrap:anywhere}
+.box{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:16px 18px;margin:16px 0}
+.box.warn{background:var(--warn-bg);border-color:var(--warn)} .box.ok{background:var(--ok-bg);border-color:var(--ok)}
+.box > :last-child{margin-bottom:0}
+.label{font-family:var(--font-mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.tablewrap{overflow-x:auto;margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--surface)}
+th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}
+th{background:var(--surface2);font-weight:700;white-space:nowrap}
+td.m{font-family:var(--font-mono);font-size:13.5px}
+.diag{max-width:760px;margin:18px auto}
+.diag svg{display:block;width:100%;height:auto}
+.dg .bx{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+.dg .bx.hw{stroke:var(--hw);fill:var(--hw-soft)} .dg .bx.a{stroke:var(--c0);fill:var(--c0-soft)} .dg .bx.b{stroke:var(--c1);fill:var(--c1-soft)} .dg .bx.c{stroke:var(--c2);fill:var(--c2-soft)}
+.dg .t{font-family:var(--font-body);font-size:13px;fill:var(--fg)}
+.dg .s{font-family:var(--font-mono);font-size:11px;fill:var(--muted)}
+.dg .w{stroke:var(--muted);stroke-width:1.6;fill:none}
+.dg .wh{stroke:var(--hw);stroke-width:2;fill:none}
+.dg .ah{fill:var(--muted)}
+.flow{list-style:none;padding:0;margin:16px 0;display:grid;max-width:none}
+.flow li{display:grid;grid-template-columns:34px 1fr;gap:12px;margin:0;padding:0 0 14px;position:relative}
+.flow li:not(:last-child)::before{content:"";position:absolute;left:16px;top:34px;bottom:0;width:2px;background:var(--line)}
+.flow .n{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-family:var(--font-mono);font-size:14px;font-weight:600;background:var(--surface2);border:2px solid var(--line)}
+.flow li.hw .n{border-color:var(--hw);color:var(--hw)} .flow li.isr .n{border-color:var(--c1);color:var(--c1)} .flow li.cb .n{border-color:var(--c0);color:var(--c0)}
+.flow .tx{min-width:0} .flow .tx b{display:block} .flow .tx span{color:var(--muted);font-size:14.5px}
+.sim{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:18px;margin:16px 0}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 16px;margin:10px 0}
+.ctl label{display:block;font-size:14px;color:var(--muted)}
+.ctl label b{font-family:var(--font-mono);color:var(--fg);font-weight:600}
+.ctl select,.ctl input[type=number]{font-size:15px;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--fg);width:100%;min-height:40px}
+.ctl input[type=range]{width:100%;min-height:32px}
+.regs{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0}
+.stat{border:1px solid var(--line);border-radius:6px;padding:6px 10px;background:var(--bg);min-width:0}
+.stat .k{font-size:12px;color:var(--muted);font-family:var(--font-mono)}
+.stat .v{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.3;overflow-wrap:anywhere}
+.stat.bad .v{color:var(--bad)} .stat.ok .v{color:var(--ok)}
+.wave{border:1px solid var(--line);border-radius:6px;background:var(--bg);margin:8px 0}
+.wave svg{display:block;width:100%;height:auto}
+.calc{font-family:var(--font-mono);font-size:13.5px;line-height:1.65;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 0}
+pre{background:var(--code-bg);color:var(--code-fg);border-radius:8px;padding:14px 16px;overflow-x:auto;margin:0;font-family:var(--font-mono);font-size:13.5px;line-height:1.7;tab-size:2}
+pre code{background:none;padding:0;font-size:inherit;color:inherit}
+.cm{color:var(--code-cmt)} .kw{color:var(--code-kw)} .hl{color:var(--code-hl)}
+.codepair{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;margin:14px 0;align-items:start}
+@media (max-width:760px){.codepair{grid-template-columns:minmax(0,1fr)}}
+.codepair ol{margin:0;padding-left:20px;font-size:15px} .codepair li{margin-bottom:8px}
+.file{font-family:var(--font-mono);font-size:12.5px;color:var(--muted);margin:18px 0 6px}
+details{border:1px solid var(--line);border-radius:8px;background:var(--surface);margin:10px 0}
+summary{cursor:pointer;padding:12px 16px;font-weight:500;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"▸ ";color:var(--hw)} details[open] summary::before{content:"▾ "}
+summary:focus-visible{outline:3px solid var(--fg);outline-offset:-3px;border-radius:8px}
+details .ans{padding:0 16px 14px} details .ans p{margin-bottom:8px}
+footer{margin-top:64px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+footer a{color:var(--c0)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.hex{font-family:var(--font-mono);font-size:13px;line-height:1.8;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px;overflow-wrap:anywhere;margin:10px 0}
+.hex span{padding:1px 3px;border-radius:3px;margin-right:2px;display:inline-block}
+.hex .sy{background:var(--hw-soft);color:var(--hw)} .hex .ty{background:var(--c2-soft);color:var(--c2)} .hex .ln{background:var(--surface2)}
+.hex .pl{background:var(--c0-soft);color:var(--c0)} .hex .cr{background:var(--c1-soft);color:var(--c1)}
+.legend{display:flex;flex-wrap:wrap;gap:10px 16px;font-size:13px;color:var(--muted);margin:6px 0}
+.legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:5px}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="kicker">STM32 Nucleo-F103RB · Projects · 템플릿 예제설명 · <a href="../README.md">↑ Projects</a></div>
+  <h1>생체신호 샘플러: 교체형 분석과 이진 프레임</h1>
+  <p class="lead">연구실에서 쓰는 계측기는 세 가지를 지켜야 한다. 샘플 간격이 정확해야 하고, 분석 방법을 바꿔 가며 시험할 수 있어야 하며, PC로 가는 데이터가 빠지거나 깨지면 그 사실을 알아야 한다. 이 템플릿은 03의 획득 경로에 함수 표로 끼우는 분석 알고리즘(예: Pan-Tompkins 심박 검출)과 CRC가 붙은 이진 프레임을 얹는다.</p>
+  <nav class="toc" aria-label="목차">
+    <a href="#why">1. 요구</a><a href="#arch">2. 구조</a><a href="#ops">3. 교체형 분석</a><a href="#pt">4. Pan-Tompkins</a><a href="#filt">5. 250 Hz로 옮기기</a><a href="#frame">6. 이진 프레임</a><a href="#load">7. 마감과 부하</a><a href="#isr">8. ISR과 콜백</a><a href="#code">9. 코드 읽기</a><a href="#ext">10. 확장·실험</a><a href="#trouble">11. 한계·트러블슈팅</a><a href="#quiz">12. 확인 문제</a>
+  </nav>
+</header>
+
+<section id="why">
+  <h2>1. 연구용 계측기의 세 가지 요구</h2>
+  <div class="tablewrap"><table>
+    <tr><th>요구</th><th>이 템플릿의 답</th><th>어디서</th></tr>
+    <tr><td>정확한 샘플 간격</td><td>TIM3 TRGO가 ADC를 시작하고 DMA가 옮긴다. CPU가 무엇을 하든 간격은 타이머 클럭으로 정해진다(03과 같다)</td><td class="m">app_acq.c</td></tr>
+    <tr><td>분석을 바꿔 가며 시험</td><td>알고리즘 하나 = 함수 표 하나. 표 목록에 한 줄 더하면 셸에서 실행 중에 바꾼다</td><td class="m">proc.h, proc_table.c</td></tr>
+    <tr><td>전송 오류를 안다</td><td>동기 바이트 + 순번 + 길이 + CRC-16. 수신 측이 깨진 프레임과 빠진 프레임 수를 센다</td><td class="m">app_frame.c, frame_parser.py</td></tr>
+  </table></div>
+  <p>또 하나, 분석 코드(<code>proc_*.c</code>)는 HAL을 쓰지 않는 순수 C이다. 그래서 같은 연산을 PC에서 먼저 시험할 수 있다. 이 템플릿의 hr_ecg는 PC 참조 모델(<code>host_pc/hr_ecg_model.py</code>)로 먼저 검증했고, 4절 시뮬레이터도 같은 연산을 JavaScript로 옮긴 것이다.</p>
+</section>
+
+<section id="arch">
+  <h2>2. 구조: 블록 하나가 지나가는 길</h2>
+  <div class="diag"><svg class="dg" viewBox="0 0 760 250" role="img" aria-label="TIM3, ADC, DMA가 블록을 만들고 app_acq가 Q15로 바꾸며, 선택된 분석 알고리즘이 결과와 사건을 내고, 프레임으로 묶여 송신 링과 USART2를 거쳐 PC 뷰어로 간다">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
+    <rect class="bx hw" x="10" y="20" width="150" height="70" rx="8"/><text class="t" x="85" y="44" text-anchor="middle">TIM3 → ADC → DMA</text><text class="s" x="85" y="62" text-anchor="middle">250 Hz, 2채널</text><text class="s" x="85" y="78" text-anchor="middle">ping-pong 32스캔</text>
+    <rect class="bx a" x="196" y="20" width="130" height="70" rx="8"/><text class="t" x="261" y="44" text-anchor="middle">app_acq</text><text class="s" x="261" y="62" text-anchor="middle">복사 + Q15 변환</text><text class="s" x="261" y="78" text-anchor="middle">(adc − 2048) × 16</text>
+    <rect class="bx" x="196" y="130" width="130" height="56" rx="8"/><text class="t" x="261" y="154" text-anchor="middle">src_synth</text><text class="s" x="261" y="172" text-anchor="middle">set src 1이면 덮기</text>
+    <rect class="bx c" x="362" y="20" width="160" height="166" rx="8"/><text class="t" x="442" y="44" text-anchor="middle">proc_table[algo]</text>
+    <rect class="bx" x="376" y="58" width="132" height="28" rx="4"/><text class="s" x="442" y="77" text-anchor="middle">0 raw</text>
+    <rect class="bx" x="376" y="92" width="132" height="28" rx="4"/><text class="s" x="442" y="111" text-anchor="middle">1 stats</text>
+    <rect class="bx b" x="376" y="126" width="132" height="28" rx="4"/><text class="s" x="442" y="145" text-anchor="middle">2 hr_ecg</text>
+    <text class="s" x="442" y="176" text-anchor="middle">→ 결과 값 + 사건</text>
+    <rect class="bx a" x="558" y="20" width="190" height="70" rx="8"/><text class="t" x="653" y="44" text-anchor="middle">out 1: app_frame</text><text class="s" x="653" y="62" text-anchor="middle">A5 5A|type|seq|len|…|CRC</text><text class="s" x="653" y="78" text-anchor="middle">out 0: 텍스트 printf</text>
+    <rect class="bx hw" x="558" y="130" width="190" height="56" rx="8"/><text class="t" x="653" y="154" text-anchor="middle">송신 링 → USART2</text><text class="s" x="653" y="172" text-anchor="middle">→ PC serial_viewer.py</text>
+    <path class="wh" d="M160,55 H194" marker-end="url(#ar)"/>
+    <path class="w" d="M326,55 H360" marker-end="url(#ar)"/>
+    <path class="w" d="M261,90 V128" marker-end="url(#ar)"/>
+    <path class="w" d="M326,158 H344 V110 H360" marker-end="url(#ar)"/>
+    <path class="w" d="M522,55 H556" marker-end="url(#ar)"/>
+    <path class="w" d="M653,90 V128" marker-end="url(#ar)"/>
+    <text class="s" x="380" y="232" text-anchor="middle">한 블록 = 128 ms(250 Hz). 받기 → 분석 → 출력이 다음 블록 전에 끝나야 한다(7절)</text>
+  </svg></div>
+  <p>합성 신호원은 ADC 블록을 받은 직후 그 내용을 덮어쓴다. 블록이 오는 시각은 여전히 TIM3가 정하므로, 신호만 바뀌고 타이머·DMA·마감은 실제와 똑같이 시험된다.</p>
+</section>
+
+<section id="ops">
+  <h2>3. 교체형 분석: 함수 포인터 표</h2>
+  <p>C에는 클래스가 없지만, 함수 포인터를 묶은 구조체로 같은 일을 한다. <code>proc_ops_t</code>는 "분석 알고리즘이면 이 함수들이 있어야 한다"는 약속(인터페이스)이다.</p>
+  <div class="codepair">
+<pre><code><span class="kw">typedef struct</span> {
+  <span class="kw">const char</span> *name;      <span class="cm">/* "hr_ecg" */</span>
+  uint8_t     id;          <span class="cm">/* 프레임 번호 */</span>
+  <span class="kw">const char</span> *val_names; <span class="cm">/* "bpm_x10,..." */</span>
+  <span class="kw">void</span> (*init)(uint32_t fs, uint8_t nch);
+  <span class="kw">void</span> (*process)(<span class="kw">const</span> int16_t *x, uint32_t n,
+                  uint32_t t0, proc_out_t *out);
+  <span class="kw">void</span> (*reset)(<span class="kw">void</span>);
+} proc_ops_t;</code></pre>
+    <ol><li>main은 <code>s_ops-&gt;process(...)</code>만 부른다. 어떤 알고리즘인지 모른다.</li><li><code>algo hr_ecg</code>(또는 <code>set algo 2</code>)는 포인터 <code>s_ops</code>를 <code>proc_table[2]</code>로 바꾸고 <code>init()</code>을 다시 부를 뿐이다.</li><li>디지털논리로 보면 알고리즘 번호가 선택 신호인 멀티플렉서이다. 입력(블록)과 출력(결과)의 모양이 같으므로 어느 것을 골라도 뒤 단계(프레임)는 바뀌지 않는다.</li></ol>
+  </div>
+  <p>결과는 <code>proc_out_t</code>에 담는다. 결과 값(최대 6개, 블록마다)과 사건(최대 4개, 생길 때만)으로 나눈 이유는, 심박수 같은 "상태"와 R 피크 같은 "순간"이 성질이 다르기 때문이다. 프레임도 RESULT와 EVENT로 나뉜다.</p>
+</section>
+
+<section id="pt">
+  <h2>4. Pan-Tompkins: 단계마다 신호가 어떻게 바뀌나</h2>
+  <p>Pan과 Tompkins(IEEE Trans. Biomed. Eng., 1985)의 QRS 검출은 다섯 단계의 정수 필터와 적응 문턱으로 되어 있다. 대역통과로 QRS의 주된 대역(약 5–11 Hz)만 남기고, 미분으로 기울기를, 제곱으로 크기를 강조한 뒤, QRS 폭 정도(150 ms)의 창으로 적분해 덩어리 하나로 만든다. 그 덩어리의 꼭대기가 문턱을 넘으면 R이다.</p>
+  <ol class="flow">
+    <li class="hw"><div class="n">1</div><div class="tx"><b>저역통과</b><span>y(n) = 2y(n−1) − y(n−2) + x(n) − 2x(n−8) + x(n−16). 근육 잡음·전원 잡음 쪽을 줄인다.</span></div></li>
+    <li class="hw"><div class="n">2</div><div class="tx"><b>고역통과</b><span>x(n−20) − (최근 40샘플 평균). 기저선 흔들림과 P·T파 쪽을 줄인다.</span></div></li>
+    <li class="cb"><div class="n">3</div><div class="tx"><b>5점 미분 → 제곱</b><span>[2x(n) + x(n−1) − x(n−3) − 2x(n−4)]/8, 그다음 x². QRS의 가파른 기울기가 가장 크게 남는다.</span></div></li>
+    <li class="cb"><div class="n">4</div><div class="tx"><b>이동창 적분 (38샘플 = 152 ms)</b><span>QRS 하나가 넓은 봉우리 하나가 된다.</span></div></li>
+    <li class="isr"><div class="n">5</div><div class="tx"><b>적응 문턱</b><span>봉우리(극대)마다 문턱보다 크면 R: SPKI = 0.125·PEAK + 0.875·SPKI, 작으면 잡음: NPKI도 같은 식. 문턱 = NPKI + 0.25(SPKI − NPKI). R 뒤 200 ms는 불응기.</span></div></li>
+  </ol>
+  <p>아래는 펌웨어의 <code>src_synth.c</code>와 <code>proc_hr_ecg.c</code>를 같은 정수 연산으로 옮겨 브라우저에서 돌린 것이다. 처음 2 s는 학습 구간이라 검출이 없다. 회색 세로선은 합성 신호의 실제 R 위치, 빨간 점은 검출 위치이다.</p>
+  <div class="sim">
+    <div class="ctl">
+      <label>심박수 <b id="pb_v">72</b> bpm<input type="range" id="pb" min="30" max="100" step="1" value="72"></label>
+      <label>잡음 ± <b id="pn_v">20</b><input type="range" id="pn" min="0" max="300" step="5" value="20"></label>
+      <label>기저선 흔들림 ± <b id="pw_v">150</b><input type="range" id="pw" min="0" max="1200" step="25" value="150"></label>
+      <label>ECG 진폭 × <b id="pg_v">1.0</b><input type="range" id="pg" min="0.1" max="2" step="0.1" value="1"></label>
+      <label>보여 줄 구간<select id="pv"><option value="0">0–6 s (학습 포함)</option><option value="1" selected>4–10 s</option><option value="2">24–30 s</option></select></label>
+    </div>
+    <div class="legend"><span><i style="background:var(--fg)"></i>ECG (A0)</span><span><i style="background:var(--c0)"></i>대역통과</span><span><i style="background:var(--c2)"></i>적분(MWI)</span><span><i style="background:var(--c1)"></i>문턱</span><span><i style="background:var(--bad)"></i>검출 R</span></div>
+    <div class="wave"><svg id="ptsvg" viewBox="0 0 760 330" role="img" aria-label="ECG, 대역통과 출력, 이동창 적분과 문턱, 검출된 R 피크"></svg></div>
+    <div class="regs" id="ptstats"></div>
+    <div class="calc" id="ptcalc" aria-live="polite"></div>
+  </div>
+  <p>잡음을 200 넘게 올리거나 진폭을 0.2 이하로 내리면 검출이 흔들리기 시작한다. 간소화된 이 구현에는 원 논문의 두 번째 문턱과 searchback(놓친 R을 낮은 문턱으로 다시 찾기), T파 판별이 없기 때문이다(11절).</p>
+</section>
+
+<section id="filt">
+  <h2>5. 200 Hz 설계를 250 Hz로 옮기기</h2>
+  <p>원 논문의 필터는 fs = 200 Hz에서 곱셈 없이 정수로 계산하도록 만든 것이다. 계수는 그대로 두고 fs만 바꾸면 영점이 fs에 비례해 움직여 통과 대역이 달라진다. 이 템플릿은 같은 구조를 쓰되 "몇 샘플 전"을 늘려 영점을 Hz로 거의 같은 자리에 둔다.</p>
+  <div class="tablewrap"><table>
+    <tr><th>단계</th><th>원 논문 (200 Hz)</th><th>이 템플릿 (250 Hz)</th><th>맞춘 것</th></tr>
+    <tr><td>저역통과</td><td>x(n−6), x(n−12), 이득 36, 지연 6</td><td>x(n−8), x(n−16), 이득 64(&gt;&gt; 6), 지연 7</td><td>첫 영점 33.3 → 31.25 Hz</td></tr>
+    <tr><td>고역통과</td><td>32x(n−16) − 이동합 32, 지연 16</td><td>x(n−20) − 이동합 40 / 40, 지연 20</td><td>이동합 영점 6.25 Hz 그대로</td></tr>
+    <tr><td>미분</td><td>5점, 지연 2</td><td>같다</td><td>—</td></tr>
+    <tr><td>적분 창</td><td>30샘플 = 150 ms</td><td>38샘플 = 152 ms</td><td>창의 시간 폭</td></tr>
+    <tr><td>불응기</td><td>200 ms</td><td>50샘플 = 200 ms</td><td>시간</td></tr>
+  </table></div>
+  <div class="sim">
+    <div class="wave"><svg id="frsvg" viewBox="0 0 760 200" role="img" aria-label="원 설계와 250 Hz 설계의 대역통과 진폭 응답"></svg></div>
+    <div class="calc" id="frcalc"></div>
+  </div>
+  <p>그래프는 저역 × 고역 전달함수 |H(e<sup>jω</sup>)|를 최대값 1로 정규화한 것이다. 두 설계의 −3 dB 대역이 거의 겹친다. 원 논문은 대역을 "약 5–12 Hz"라고 적고 그림에서 5–11 Hz로 보인다. 같은 식으로 계산하면 4.9–11.8 Hz이다.</p>
+</section>
+
+<section id="frame">
+  <h2>6. 이진 프레임: 무엇을 왜 붙이나</h2>
+  <div class="tablewrap"><table>
+    <tr><th>필드</th><th>크기</th><th>왜 필요한가</th></tr>
+    <tr><td>동기 0xA5 0x5A</td><td>2</td><td>바이트 흐름 중간에서 시작해도 프레임 머리를 찾는다. 셸 텍스트가 섞여도 건너뛴다</td></tr>
+    <tr><td>type</td><td>1</td><td>META·RAW·RESULT·EVENT 구분</td></tr>
+    <tr><td>seq</td><td>1</td><td>프레임마다 +1. 건너뛰면 잃은 수를 안다(CRC로는 알 수 없는 "통째로 사라진" 프레임)</td></tr>
+    <tr><td>len</td><td>2</td><td>내용 길이. 수신 측이 어디까지 읽을지 안다. 터무니없이 크면 가짜 동기로 본다</td></tr>
+    <tr><td>payload</td><td>len</td><td>little-endian 정수들</td></tr>
+    <tr><td>CRC-16</td><td>2</td><td>type부터 payload까지. 깨진 프레임을 버린다. 16비트 CRC는 길이 16 이하의 연속 오류(burst)를 모두 잡는다</td></tr>
+  </table></div>
+  <p>아래는 hr_ecg의 RESULT 프레임 하나를 펌웨어와 같은 방법으로 만든 것이다. 값을 바꾸면 CRC가 어떻게 바뀌는지 본다.</p>
+  <div class="sim">
+    <div class="ctl">
+      <label>seq<input type="number" id="fseq" min="0" max="255" value="17"></label>
+      <label>t0 (샘플 번호)<input type="number" id="ft0" min="0" max="4294967295" value="2560"></label>
+      <label>bpm_x10<input type="number" id="fbpm" value="721"></label>
+      <label>rr_ms<input type="number" id="frr" value="832"></label>
+    </div>
+    <div class="hex" id="fhex" aria-live="polite"></div>
+    <div class="calc" id="fcalc"></div>
+  </div>
+  <div class="sim">
+    <div class="ctl">
+      <label>fs<select id="bwfs"><option>125</option><option selected>250</option><option>500</option></select></label>
+      <label>RAW 프레임<select id="bwraw"><option value="1" selected>보냄</option><option value="0">안 보냄</option></select></label>
+      <label>심박수 (EVENT) <b id="bwhr_v">72</b><input type="range" id="bwhr" min="30" max="180" value="72"></label>
+    </div>
+    <div class="regs" id="bwstats"></div>
+    <div class="calc" id="bwcalc"></div>
+  </div>
+</section>
+
+<section id="load">
+  <h2>7. 블록 마감과 CPU 부하</h2>
+  <p>블록은 128 ms(250 Hz)마다 온다. 그 사이에 받기·분석·출력이 모두 끝나야 하고, 더 엄격하게는 DMA가 그 절반을 다시 덮어쓰기 전에 복사가 끝나야 한다(03과 같은 규칙, <code>overrun</code>). <code>stat</code>은 분석에 쓴 사이클(DWT)을 블록 주기의 사이클(64 MHz × 0.128 s = 8 192 000)로 나눠 부하를 보인다.</p>
+  <div class="sim">
+    <div class="ctl">
+      <label>fs<select id="lfs"><option>125</option><option selected>250</option><option>500</option></select></label>
+      <label>샘플당 분석 사이클 <b id="lcy_v">120</b><input type="range" id="lcy" min="10" max="20000" step="10" value="120"></label>
+      <label>채널 수 x 알고리즘 수<select id="lk"><option>1</option><option>2</option><option>4</option><option>8</option></select></label>
+    </div>
+    <div class="regs" id="lstats"></div>
+    <div class="calc" id="lcalc"></div>
+  </div>
+  <p>샘플당 120 사이클은 hr_ecg 한 채널의 대략적인 추정이다(정수 덧셈·시프트 수십 번, 나눗셈 3번. Cortex-M3의 나눗셈은 2~12 사이클, PM0056). 실제 값은 <code>stat</code>의 <code>proc ... cyc</code>를 32로 나눠 얻는다. 부하가 수 %라면 FIR 필터나 여러 채널 분석을 더할 여유가 충분하다.</p>
+</section>
+
+<section id="isr">
+  <h2>8. ISR과 콜백</h2>
+  <div class="tablewrap"><table>
+    <tr><th>구분</th><th>함수</th><th>위치</th><th>하는 일</th></tr>
+    <tr><td>ISR</td><td class="m">DMA1_Channel1_IRQHandler</td><td class="m">stm32f1xx_it.c</td><td>HT·TC 플래그를 보고 콜백으로</td></tr>
+    <tr><td>HAL 콜백</td><td class="m">HAL_ADC_ConvHalfCpltCallback / ConvCpltCallback</td><td class="m">app_acq.c</td><td>절반 준비 플래그, 반대쪽이 복사 전이면 overrun</td></tr>
+    <tr><td>ISR / 콜백</td><td class="m">USART2_IRQHandler, UART 콜백 3개</td><td class="m">stm32f1xx_it.c, app_cli.c</td><td>02와 같다. 프레임 바이트도 같은 송신 링으로 나간다</td></tr>
+    <tr><td>main 루프</td><td class="m">task_proc → acq_get, process, frame_send</td><td class="m">main.c</td><td>분석과 출력 전부</td></tr>
+  </table></div>
+  <p>분석을 DMA 콜백 안에서 하지 않는 이유는 03과 같다. 콜백(우선순위 1) 안에서 오래 머물면 같은 우선순위의 USART2가 멈춰 송신 링이 비지 않는다. 또 분석 함수를 바꿔 끼울 때 그것이 ISR 문맥인지 신경 쓰지 않아도 된다.</p>
+</section>
+
+<section id="code">
+  <h2>9. 코드 읽기</h2>
+  <div class="file">Core/Src/main.c — task_proc()</div>
+  <div class="codepair">
+<pre><code><span class="kw">if</span> (!acq_get(s_blk, &amp;t0)) <span class="kw">return</span>;
+<span class="kw">if</span> (s_src) synth_fill(s_blk, 32, 2);
+uint32_t c0 = DWT-&gt;CYCCNT;
+s_ops-&gt;process(s_blk, 32, t0, &amp;o);
+s_cyc_last = DWT-&gt;CYCCNT - c0;
+<span class="kw">if</span> (s_out) send_frames(t0, &amp;o);
+<span class="kw">else</span>       print_text(t0, &amp;o);</code></pre>
+    <ol><li>블록이 없으면 바로 돌아온다(비차단).</li><li>합성 신호는 받은 뒤에 덮는다. 시각 t0는 그대로이다.</li><li>분석 시간만 잰다. 출력 시간은 송신 링이 흡수한다(02).</li></ol>
+  </div>
+  <div class="file">Core/Src/proc_hr_ecg.c — step() 앞부분</div>
+  <div class="codepair">
+<pre><code>int32_t xm  = xb[(n + M2 - m) % M2];  <span class="cm">/* x(n-8)  */</span>
+int32_t x2m = xb[n % M2];             <span class="cm">/* x(n-16) */</span>
+int32_t y = 2*lpy1 - lpy2 + x - 2*xm + x2m;
+xb[n % M2] = x;
+int32_t lp = y &gt;&gt; 6;                   <span class="cm">/* 이득 64 */</span>
+hsum += lp - lpb[n % L];               <span class="cm">/* 이동합 40 */</span>
+int32_t hp = lpb[(n + L - L/2) % L] - hsum / L;</code></pre>
+    <ol><li>지연선은 원형 버퍼 하나이다. 길이 16짜리 버퍼에서 덮어쓰기 직전의 값이 16샘플 전 값이다.</li><li>저역통과는 재귀(y(n−1), y(n−2))를 쓰지만 영점이 극점을 정확히 지우므로 정수로 계산해도 오차가 쌓이지 않는다.</li><li>이동합은 "새 값 더하고 가장 오래된 값 빼기"로 샘플당 덧셈 두 번이다.</li></ol>
+  </div>
+  <div class="file">Core/Src/app_frame.c — CRC-16/CCITT</div>
+  <div class="codepair">
+<pre><code><span class="kw">while</span> (n--) {
+  crc ^= *p++ &lt;&lt; 8;
+  <span class="kw">for</span> (b = 0; b &lt; 8; b++)
+    crc = (crc &amp; 0x8000) ? (crc &lt;&lt; 1) ^ 0x1021
+                         : (crc &lt;&lt; 1);
+}</code></pre>
+    <ol><li>16비트 시프트 레지스터에 바이트를 MSB부터 넣고, 밀려나는 비트가 1이면 다항식 0x1021(x<sup>16</sup>+x<sup>12</sup>+x<sup>5</sup>+1)을 XOR 한다. 디지털논리의 LFSR이다.</li><li>초기값 0xFFFF, 반사 없음. 검사값 CRC("123456789") = 0x29B1. Python <code>binascii.crc_hqx(data, 0xFFFF)</code>와 같다.</li></ol>
+  </div>
+</section>
+
+<section id="ext">
+  <h2>10. 확장 방법과 실험</h2>
+  <ol>
+    <li><b>알고리즘 추가</b>: <code>proc_stats.c</code>를 복사해 <code>process()</code>만 바꾸고 <code>proc_table.c</code>에 한 줄. 예: 호흡수(A1, 0.1–0.5 Hz 대역), PPG 맥파 간격, 근전도 RMS 포락선.</li>
+    <li><b>PC에서 먼저</b>: <code>hr_ecg_model.py</code>처럼 같은 정수 연산을 Python으로 옮겨 합성 신호와 저장한 CSV(<code>--csv</code>)에 돌려 본다.</li>
+    <li><b>무선으로</b>: 09 템플릿이 같은 프레임을 Feather nRF52840에 넘겨 BLE로 보낸다. PC 쪽은 <code>frame_parser.py</code>를 그대로 쓰고 전송 계층만 바꾼다.</li>
+  </ol>
+  <h3>실험 A. 합성 ECG</h3>
+  <p><code>set src 1</code>, <code>start</code>. 텍스트 모드에서 1 s마다 <code>bpm_x10</code>이 약 720인지, R 사건이 약 833 ms 간격인지 본다. <code>set bpm 50</code>으로 바꿔 따라가는 데 몇 박동이 걸리는지 센다(RR 평균이 최근 8개).</p>
+  <h3>실험 B. 뷰어</h3>
+  <p><code>python host_pc/serial_viewer.py --port COMx --synth --csv rec.csv</code>. 화면의 <code>lost</code>·<code>crc_err</code>가 0인지 보고, <code>python host_pc/hr_ecg_model.py --csv rec.csv</code>로 PC 모델이 같은 R을 찾는지 비교한다.</p>
+  <h3>실험 C. 알고리즘 교체와 부하</h3>
+  <p>측정 중 <code>set algo 1</code>, <code>set algo 2</code>로 바꾸며 <code>stat</code>의 사이클과 부하를 기록한다.</p>
+  <h3>실험 D. 실제 신호</h3>
+  <p>AD8232 등 전단을 A0에 연결하고(11절 안전 주의) <code>set src 0</code>. 합성 ECG와 무엇이 다른지(기저선, 잡음, 진폭), 검출이 흔들리는 조건을 기록한다. 4절 시뮬레이터에서 비슷한 조건을 만들어 본다.</p>
+</section>
+
+<section id="trouble">
+  <h2>11. 설계상 한계와 트러블슈팅</h2>
+  <div class="box warn"><div class="label">안전</div><p>전극을 ADC 핀에 직접 연결하지 않는다. 계측 증폭기 전단을 거치고, 사람 몸에 연결할 때는 상용 전원과 절연한다(노트북을 배터리로). 이 템플릿은 교육·연구 시험용이며 의료 진단용이 아니다.</p></div>
+  <div class="tablewrap"><table>
+    <tr><th>한계</th><th>이유와 대안</th></tr>
+    <tr><td>Pan-Tompkins 간소화</td><td>대역통과 쪽 문턱, 두 번째 문턱과 searchback, T파 판별, RR AVERAGE2를 뺐다. 실제 ECG의 큰 T파·잡음·부정맥에서 오검출·미검출이 생길 수 있다. 원 논문의 나머지 규칙을 더하는 것이 첫 확장 과제이다</td></tr>
+    <tr><td>fs 250 Hz에서만 검증</td><td>125·500 Hz는 계수를 비율로 바꿀 뿐 검증하지 않았다. 바꾸면 5절처럼 응답을 다시 확인한다</td></tr>
+    <tr><td>R 위치는 근사</td><td>적분 극대에서 고정 지연(152 ms)을 뺀다. 지연은 합성 ECG에 맞춘 값이다. 정밀한 R 시각이 필요하면 그 근처 대역통과 신호의 최대점을 다시 찾는다</td></tr>
+    <tr><td>합성 ECG는 모형</td><td>가우스 곡선 5개의 합이다. 실제 기록이 아니다</td></tr>
+  </table></div>
+  <div class="tablewrap"><table>
+    <tr><th>증상</th><th>원인과 조치</th></tr>
+    <tr><td>뷰어가 아무것도 못 받는다</td><td>보드가 텍스트 모드이다. 뷰어가 <code>set out 1</code>을 보내므로 COM 포트·속도를 확인한다. 다른 터미널이 포트를 잡고 있으면 열리지 않는다</td></tr>
+    <tr><td><code>crc_err</code>가 계속 는다</td><td>프레임에 <code>\r</code>이 끼어든다. 프레임 바이트를 printf로 보내면 0x0A 앞에 0x0D가 들어간다. <code>frame_send()</code>는 <code>cli_putc()</code>를 쓴다</td></tr>
+    <tr><td><code>lost</code>가 는다</td><td>송신 링이 넘치거나 PC가 늦게 읽는다. <code>set raw 0</code>으로 줄이거나 fs를 낮춘다</td></tr>
+    <tr><td>bpm이 0</td><td>학습 2 s 동안, 또는 R이 2개 이상 검출되기 전이다. 계속 0이면 진폭이 너무 작다(4절)</td></tr>
+    <tr><td>bpm이 두 배</td><td>T파가 R로 검출된다. T파가 큰 신호이다. T파 판별(360 ms 안 기울기 비교)을 더한다</td></tr>
+  </table></div>
+</section>
+
+<section id="quiz">
+  <h2>12. 확인 문제</h2>
+  <details><summary>Q1. fs 250 Hz, 블록 32샘플일 때 블록 주기와 RAW 프레임 하나의 길이, 초당 바이트는?</summary><div class="ans"><p>블록 주기 32/250 = 128 ms. RAW 내용 = 4(t0) + 1 + 1 + 32 × 2채널 × 2 B = 134 B, 프레임 = 동기 2 + 머리 4 + 134 + CRC 2 = 142 B. RESULT(hr_ecg, 값 4개) = 6 + 16 + 8 = 30 B. 블록당 172 B × 7.8125 = 1344 B/s, 115200 bps 선로의 약 12 %.</p></div></details>
+  <details><summary>Q2. fs만 500 Hz로 바꾸고 저역통과 계수를 200 Hz용(x(n−6), x(n−12)) 그대로 쓰면 첫 영점과 차단 주파수는?</summary><div class="ans"><p>첫 영점은 fs/6이므로 200 Hz에서 33.3 Hz였던 것이 500 Hz에서 83.3 Hz가 된다. 차단 주파수도 fs에 비례해 약 11 Hz × 2.5 ≈ 27 Hz로 올라간다. 근육 잡음을 덜 거르게 된다. 그래서 m = fs/31.25(500 Hz에서 16)로 늘려 영점을 Hz로 같은 자리에 둔다.</p></div></details>
+  <details><summary>Q3. 불응기 200 ms가 없으면 무엇이 생기나? 불응기가 정하는 심박수 상한은?</summary><div class="ans"><p>적분 파형의 봉우리 하나에 작은 극대가 여러 개 생기면 한 QRS를 여러 번 센다. 불응기는 R 뒤 200 ms 안의 극대를 무시한다. 생리적으로 두 QRS가 200 ms보다 가까울 수 없다는 근거이다(원 논문). 이 때문에 검출할 수 있는 상한은 60/0.2 = 300 bpm이다.</p></div></details>
+  <details><summary>Q4. SPKI = 0.125·PEAK + 0.875·SPKI는 어떤 필터인가? 시상수는 대략 몇 박동인가?</summary><div class="ans"><p>1차 IIR 저역통과(지수 이동 평균)이다. 새 값의 비중이 1/8이므로 계단 변화의 약 63 %를 따라가는 데 약 8박동이 걸린다(1 − (7/8)<sup>8</sup> ≈ 0.66). 나눗셈 대신 <code>(PEAK + 7·SPKI) / 8</code>, 즉 시프트로 계산할 수 있게 고른 계수이다.</p></div></details>
+  <details><summary>Q5. seq가 있는데 CRC가 왜 또 필요하고, CRC가 있는데 seq가 왜 또 필요한가?</summary><div class="ans"><p>둘은 다른 오류를 잡는다. CRC는 "도착했지만 내용이 깨진" 프레임을 잡는다. seq는 "통째로 도착하지 않은" 프레임을 잡는다. 송신 링이 넘쳐 버려졌거나 BLE 패킷이 빠졌다면, 남은 프레임은 모두 CRC가 맞으므로 CRC만으로는 알 수 없다. seq가 17 다음 19면 하나를 잃은 것이다.</p></div></details>
+  <details><summary>Q6. 새 알고리즘 "resp"(A1에서 호흡수)를 더하려면 어디를 고치나? main.c의 task_proc()을 고쳐야 하나?</summary><div class="ans"><p><code>proc_resp.c</code>(proc_ops_t 하나, id 3, val_names "rpm_x10,...")를 만들고, <code>proc_table.c</code>에 extern과 한 줄, main.c <code>s_vars[]</code>의 algo 최대값을 3으로 바꾼다. <code>task_proc()</code>, 프레임, 뷰어는 고치지 않는다. 뷰어는 META 프레임의 val_names로 범례를 만든다. 이것이 교체형 구조의 목적이다.</p></div></details>
+</section>
+
+<section>
+  <h2>정리</h2>
+  <div class="box ok">
+    <ol>
+      <li><b>분석은 함수 표로 끼운다.</b> proc_ops_t {init, process, reset} 하나가 알고리즘 하나. main은 <code>s_ops-&gt;process()</code>만 부르고, 알고리즘 추가는 파일 하나 + 표 한 줄.</li>
+      <li><b>Pan-Tompkins = 대역통과(5–11 Hz) → 미분 → 제곱 → 150 ms 적분 → 적응 문턱.</b> 문턱 = NPKI + 0.25(SPKI − NPKI), 갱신 비중 1/8, 불응기 200 ms(상한 300 bpm).</li>
+      <li><b>정수 필터는 fs에 묶여 있다.</b> 200 Hz의 x(n−6)·x(n−12)는 250 Hz에서 x(n−8)·x(n−16)으로 바꿔 영점(약 31–33 Hz)을 Hz로 유지한다. 바꾼 뒤 응답을 다시 계산한다(4.9–11.8 → 4.8–11.5 Hz).</li>
+      <li><b>프레임 = 동기 + 종류 + 순번 + 길이 + 내용 + CRC-16.</b> CRC는 깨진 것, seq는 사라진 것을 잡는다. 250 Hz 2채널 원시 + 결과 = 약 1.34 kB/s, 선로의 12 %.</li>
+      <li><b>분석은 블록 주기 안에, 복사는 덮어쓰기 전에.</b> 블록 128 ms, 분석 부하는 DWT로 잰다. 콜백은 플래그만.</li>
+    </ol>
+  </div>
+  <p>한 걸음 더: 원 논문의 나머지 규칙(두 번째 문턱과 searchback, T파 판별, RR AVERAGE2)을 <code>hr_ecg_model.py</code>에 먼저 넣고 시험한 뒤 C로 옮긴다. 공개 ECG 데이터베이스(예: MIT-BIH Arrhythmia Database)의 기록을 250 Hz로 바꿔 모델에 넣으면 실제 신호에서의 성능을 볼 수 있다.</p>
+</section>
+
+<footer>
+  <p>Projects/06_Biosignal_Sampler_c · 계층 HAL, 분석부 순수 C · 근거: J. Pan and W. J. Tompkins, IEEE Trans. Biomed. Eng. BME-32(3):230–236, 1985 (필터 식 (3)·(6)·(9)·(11), 문턱 식 (12)–(15), 불응기 200 ms), RM0008(ADC, DMA, TIM, CRC), PM0056(DWT). 시뮬레이터는 펌웨어 정수 연산을 JavaScript로 옮긴 것이다. 실보드 확인 못함.</p>
+  <p><a href="README.md">README</a> · <a href="../README.md">Projects 목록</a> · 이전: <a href="../05_LowPower_SensorNode_c/LowPower_SensorNode%20예제설명.html">05_LowPower_SensorNode</a> · 다음 템플릿: <a href="../07_PWM_Stimulator_c/README.md">07_PWM_Stimulator_c</a></p>
+</footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  function $(id){ return document.getElementById(id); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, txt){ var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (txt != null) e.textContent = txt; return e; }
+  function css(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+  function stat(box, k, v, cls){ var d = document.createElement("div"); d.className = "stat" + (cls ? " " + cls : ""); d.innerHTML = '<div class="k">' + k + '</div><div class="v">' + v + '</div>'; box.appendChild(d); }
+  function clr(s){ while (s.firstChild) s.removeChild(s.firstChild); }
+  function txt(svg, x, y, s, a, col){ svg.appendChild(el("text", {x:x, y:y, "text-anchor":a || "start", "font-size":10, "font-family":"JetBrains Mono,monospace", fill:col || css("--muted")}, s)); }
+  var tdiv = function(a, b){ return Math.trunc(a / b); };      /* C 정수 나눗셈 */
+
+  /* ---------- src_synth.c + proc_hr_ecg.c (fs 250) ---------- */
+  var FS = 250;
+  var TPL = [0,0,0,0,0,1,1,2,3,5,7,10,14,19,26,33,43,53,64,76,87,98,107,114,118,120,118,114,107,98,87,76,64,53,43,33,26,19,14,10,7,4,2,0,-5,-15,-31,-52,-67,-55,15,167,398,663,876,950,847,602,305,47,-115,-175,-162,-116,-68,-33,-14,-5,-1,0,1,1,1,2,2,3,4,6,8,10,13,17,21,27,33,41,49,59,71,83,97,113,129,146,164,182,200,218,235,251,265,277,287,294,299,300,299,294,287,277,265,251,235,218,200,182,164,146,129,113,97,83,71,59,49,41,33,27,21,17,13,10,8,6,4,3,2,2,1,1,1,0,0,0,0,0,0,0,0,0];
+  function tri(n, period, amp){ var p = n % period, h = period >> 1; return p < h ? tdiv(p * 4 * amp, period) - amp : amp - tdiv((p - h) * 4 * amp, period); }
+  function run(bpm, noise, wander, gain, secs){
+    var N = secs * FS, rr = tdiv(60 * FS, bpm), beat = 0, seed = 1;
+    var ecg = new Array(N), bp = new Array(N), mw = new Array(N), th = new Array(N), truth = [], det = [];
+    var xb = new Array(16).fill(0), lpb = new Array(40).fill(0), hb = [0,0,0,0], sqb = new Array(38).fill(0);
+    var lpy1 = 0, lpy2 = 0, hsum = 0, msum = 0, m1 = 0, m2 = 0, spki = 0, npki = 0, thr = 0, lmax = 0, lsum = 0, lastR = -1, rrs = [];
+    for (var n = 0; n < N; n++){
+      var k = beat, e = k < 150 ? Math.trunc(TPL[k] * gain) : 0;
+      seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+      var nz = noise ? ((seed >>> 16) % (2 * noise + 1)) - noise : 0;
+      var a0 = Math.max(0, Math.min(4095, 2048 + tri(n, 4 * FS, wander) + e + nz));
+      if (k === 55) truth.push(n);
+      beat = beat + 1 >= rr ? 0 : beat + 1;
+      ecg[n] = a0;
+      /* proc_hr_ecg step() */
+      var x = a0 - 2048, xm = xb[(n + 8) % 16], x2m = xb[n % 16];
+      var y = 2 * lpy1 - lpy2 + x - 2 * xm + x2m; xb[n % 16] = x; lpy2 = lpy1; lpy1 = y;
+      var lp = y >> 6, old = lpb[n % 40], mid = lpb[(n + 20) % 40];
+      hsum += lp - old; lpb[n % 40] = lp;
+      var hp = mid - tdiv(hsum, 40);
+      var d = (2 * hp + hb[(n + 3) % 4] - hb[(n + 1) % 4] - 2 * hb[n % 4]) >> 3; hb[n % 4] = hp;
+      var sq = d * d; msum += sq - sqb[n % 38]; sqb[n % 38] = sq;
+      var mwi = tdiv(msum, 38);
+      bp[n] = hp; mw[n] = mwi;
+      if (n < 500){ if (mwi > lmax) lmax = mwi; lsum += mwi; if (n === 499){ spki = tdiv(lmax, 2); npki = tdiv(tdiv(lsum, 500), 2); thr = npki + tdiv(spki - npki, 4); } }
+      else if (m1 > mwi && m1 >= m2){
+        var pn = n - 1;
+        if (lastR < 0 || pn - lastR > 50){
+          if (m1 > thr){ spki = tdiv(m1 + 7 * spki, 8); if (lastR >= 0){ rrs.push(pn - lastR); if (rrs.length > 8) rrs.shift(); } lastR = pn; det.push(Math.max(0, pn - 38)); }
+          else npki = tdiv(m1 + 7 * npki, 8);
+          thr = npki + tdiv(spki - npki, 4);
+        }
+      }
+      th[n] = n < 500 ? null : thr;
+      m2 = m1; m1 = mwi;
+    }
+    var avg = rrs.length ? rrs.reduce(function(a, b){ return a + b; }, 0) / rrs.length : 0;
+    return {ecg:ecg, bp:bp, mw:mw, th:th, truth:truth, det:det, bpm: avg ? 60 * FS / avg : 0};
+  }
+  function ptSim(){
+    var bpm = +$("pb").value, noise = +$("pn").value, wander = +$("pw").value, gain = +$("pg").value, view = +$("pv").value;
+    $("pb_v").textContent = bpm; $("pn_v").textContent = noise; $("pw_v").textContent = wander; $("pg_v").textContent = gain.toFixed(1);
+    var R = run(bpm, noise, wander, gain, 30);
+    var t0 = [0, 4, 24][view] * FS, t1 = t0 + 6 * FS;
+    var svg = $("ptsvg"); clr(svg);
+    var x0 = 50, x1 = 750, sx = function(n){ return x0 + (x1 - x0) * (n - t0) / (t1 - t0); };
+    function trace(arr, yTop, h, col, label, fixed){
+      var mn = Infinity, mx = -Infinity, i;
+      for (i = t0; i < t1; i++){ if (arr[i] == null) continue; if (arr[i] < mn) mn = arr[i]; if (arr[i] > mx) mx = arr[i]; }
+      if (fixed){ mn = fixed[0]; mx = Math.max(fixed[1], mx); }
+      if (!(mx > mn)){ mx = mn + 1; }
+      var sy = function(v){ return yTop + h - h * (v - mn) / (mx - mn); }, dd = "", pen = false;
+      for (i = t0; i < t1; i++){ if (arr[i] == null){ pen = false; continue; } dd += (pen ? " L" : " M") + sx(i).toFixed(1) + "," + sy(arr[i]).toFixed(1); pen = true; }
+      svg.appendChild(el("path", {d:dd, fill:"none", stroke:col, "stroke-width":1.3}));
+      txt(svg, 4, yTop + 12, label);
+      return sy;
+    }
+    R.truth.forEach(function(n){ if (n >= t0 && n < t1) svg.appendChild(el("line", {x1:sx(n), y1:8, x2:sx(n), y2:300, stroke:css("--line"), "stroke-width":1})); });
+    var sy0 = trace(R.ecg, 8, 80, css("--fg"), "ECG");
+    trace(R.bp, 104, 70, css("--c0"), "BP");
+    var mx = 1; for (var i = t0; i < t1; i++) if (R.mw[i] > mx) mx = R.mw[i];
+    var syM = trace(R.mw, 190, 100, css("--c2"), "MWI", [0, mx]);
+    var dth = "", pen = false;
+    for (i = t0; i < t1; i++){ if (R.th[i] == null){ pen = false; continue; } dth += (pen ? " L" : " M") + sx(i).toFixed(1) + "," + syM(R.th[i]).toFixed(1); pen = true; }
+    svg.appendChild(el("path", {d:dth, fill:"none", stroke:css("--c1"), "stroke-width":1.2, "stroke-dasharray":"4 3"}));
+    R.det.forEach(function(n){ if (n >= t0 && n < t1) svg.appendChild(el("circle", {cx:sx(n), cy:sy0(R.ecg[n]), r:4, fill:css("--bad")})); });
+    if (t0 < 500) svg.appendChild(el("rect", {x:sx(0), y:190, width:sx(Math.min(500, t1)) - sx(0), height:100, fill:css("--line"), opacity:0.25}));
+    for (var s = t0 / FS; s <= t1 / FS; s++) txt(svg, sx(s * FS), 322, s + " s", "middle");
+    /* 평가: 학습 2 s 뒤 */
+    var cut = 2 * FS + 60, tr = R.truth.filter(function(n){ return n > cut; }), dt = R.det.filter(function(n){ return n > cut - 12; });
+    var tp = tr.filter(function(t){ return dt.some(function(d){ return Math.abs(d - t) <= 12; }); }).length;
+    var fp = dt.filter(function(d){ return !tr.some(function(t){ return Math.abs(d - t) <= 12; }); }).length;
+    var b = $("ptstats"); b.innerHTML = "";
+    stat(b, "실제 R (2 s 이후)", tr.length);
+    stat(b, "맞게 검출", tp, tp === tr.length ? "ok" : "bad");
+    stat(b, "잘못 검출", fp, fp ? "bad" : "ok");
+    stat(b, "추정 심박수", R.bpm.toFixed(1) + " bpm", Math.abs(R.bpm - 60 * FS / Math.trunc(60 * FS / bpm)) < 2 ? "ok" : "bad");
+    $("ptcalc").textContent =
+      "30 s 합성 신호, 학습 2 s 뒤 평가 (허용 오차 ±12샘플 = ±48 ms)\n" +
+      "설정 RR = " + Math.trunc(60 * FS / bpm) + " 샘플 → 실제 심박수 " + (60 * FS / Math.trunc(60 * FS / bpm)).toFixed(1) + " bpm (정수 샘플로 반올림)\n" +
+      (tp === tr.length && !fp ? "모든 R을 오검출 없이 찾았다." : "놓침 " + (tr.length - tp) + ", 오검출 " + fp + " — 간소화된 문턱의 한계 (11절)");
+  }
+  ["pb","pn","pw","pg"].forEach(function(i){ $(i).addEventListener("input", ptSim); });
+  $("pv").addEventListener("change", ptSim);
+
+  /* ---------- 5. 주파수 응답 ---------- */
+  function resp(fs, m, L, f){
+    var w = 2 * Math.PI * f / fs;
+    var lp = Math.pow(Math.sin(m * w / 2) / Math.sin(w / 2), 2) / (m * m);
+    /* hp = z^-L/2 - (1/L)(1 - z^-L)/(1 - z^-1): 복소수로 */
+    var re1 = Math.cos(L / 2 * w), im1 = -Math.sin(L / 2 * w);
+    var nr = 1 - Math.cos(L * w), ni = Math.sin(L * w), dr = 1 - Math.cos(w), di = Math.sin(w);
+    var den = dr * dr + di * di, qr = (nr * dr + ni * di) / den / L, qi = (ni * dr - nr * di) / den / L;
+    var hr = re1 - qr, hi = im1 - qi;
+    return lp * Math.sqrt(hr * hr + hi * hi);
+  }
+  function band(fs, m, L){
+    var mx = 0, f, H = [], i;
+    for (i = 1; i <= 5000; i++){ f = i * 0.01; var v = resp(fs, m, L, f); H.push([f, v]); if (v > mx) mx = v; }
+    var pass = H.filter(function(p){ return p[1] / mx >= Math.SQRT1_2; });
+    return {H:H, mx:mx, lo:pass[0][0], hi:pass[pass.length - 1][0]};
+  }
+  function frPlot(){
+    var A = band(200, 6, 32), B = band(250, 8, 40), svg = $("frsvg"); clr(svg);
+    var x0 = 50, x1 = 750, y0 = 170, y1 = 14, sx = function(f){ return x0 + (x1 - x0) * f / 50; }, sy = function(v){ return y0 - (y0 - y1) * v; };
+    [0, 10, 20, 30, 40, 50].forEach(function(f){ svg.appendChild(el("line", {x1:sx(f), y1:y1, x2:sx(f), y2:y0, stroke:css("--line")})); txt(svg, sx(f), 188, f + " Hz", "middle"); });
+    svg.appendChild(el("line", {x1:x0, y1:sy(Math.SQRT1_2), x2:x1, y2:sy(Math.SQRT1_2), stroke:css("--muted"), "stroke-dasharray":"3 3"}));
+    txt(svg, x0 - 4, sy(Math.SQRT1_2) + 3, "−3dB", "end");
+    [[A, css("--muted"), "200 Hz 원 설계"], [B, css("--c0"), "250 Hz 이 템플릿"]].forEach(function(o, k){
+      var d = ""; o[0].H.forEach(function(p, i){ d += (i ? " L" : "M") + sx(p[0]).toFixed(1) + "," + sy(p[1] / o[0].mx).toFixed(1); });
+      svg.appendChild(el("path", {d:d, fill:"none", stroke:o[1], "stroke-width":k ? 2 : 1.6, "stroke-dasharray":k ? "" : "5 3"}));
+      txt(svg, x1, 26 + k * 14, o[2], "end", o[1]);
+    });
+    $("frcalc").textContent = "−3 dB 대역: 200 Hz 원 설계 " + A.lo.toFixed(2) + "–" + A.hi.toFixed(2) + " Hz,  250 Hz 설계 " + B.lo.toFixed(2) + "–" + B.hi.toFixed(2) + " Hz\n" +
+      "저역 첫 영점: 200/6 = 33.3 Hz → 250/8 = 31.25 Hz,  고역(이동합) 영점: 200/32 = 250/40 = 6.25 Hz";
+  }
+
+  /* ---------- 6. 프레임 ---------- */
+  function crc16(bytes){ var c = 0xFFFF; bytes.forEach(function(b){ c ^= b << 8; for (var i = 0; i < 8; i++) c = (c & 0x8000) ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF; }); return c; }
+  function u16(v){ return [v & 255, (v >>> 8) & 255]; }
+  function u32(v){ v = v >>> 0; return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]; }
+  function hx(b){ return ("0" + b.toString(16).toUpperCase()).slice(-2); }
+  function frame(){
+    var seq = (+$("fseq").value || 0) & 255, t0 = +$("ft0").value || 0, bpm = +$("fbpm").value || 0, rr = +$("frr").value || 0;
+    var pay = [].concat(u32(t0), [2, 4], u32(bpm), u32(rr), u32(Math.floor(t0 / 208)), u32(12000));
+    var head = [0x02, seq].concat(u16(pay.length)), crc = crc16(head.concat(pay));
+    function sp(arr, cls){ return arr.map(function(b){ return '<span class="' + cls + '">' + hx(b) + '</span>'; }).join(""); }
+    $("fhex").innerHTML = sp([0xA5, 0x5A], "sy") + sp([0x02, seq], "ty") + sp(u16(pay.length), "ln") + sp(pay, "pl") + sp(u16(crc), "cr");
+    $("fcalc").textContent = "동기 A5 5A | type 02(RESULT) seq " + seq + " | len " + pay.length + " | t0, algo 2, nval 4, val[4] | CRC 0x" + ("000" + crc.toString(16).toUpperCase()).slice(-4) + " (little-endian로 " + hx(crc & 255) + " " + hx(crc >> 8) + ")\n" +
+      "프레임 " + (6 + pay.length + 2) + " B.  검사: CRC(\"123456789\") = 0x" + crc16([49,50,51,52,53,54,55,56,57]).toString(16).toUpperCase() + " (CRC-16/CCITT-FALSE 표준 검사값 0x29B1)";
+  }
+  ["fseq","ft0","fbpm","frr"].forEach(function(i){ $(i).addEventListener("input", frame); });
+  function bw(){
+    var fs = +$("bwfs").value, raw = +$("bwraw").value, hr = +$("bwhr").value; $("bwhr_v").textContent = hr;
+    var bps = fs / 32, rawB = raw ? 142 : 0, resB = 30, evB = 6 + 9 + 2;
+    var tot = bps * (rawB + resB) + hr / 60 * evB, cap = 11520, csv = fs * 18;
+    var b = $("bwstats"); b.innerHTML = "";
+    stat(b, "블록/초", bps.toFixed(2));
+    stat(b, "프레임 바이트/초", tot.toFixed(0));
+    stat(b, "선로 사용률", (tot / cap * 100).toFixed(1) + " %", tot > 0.8 * cap ? "bad" : "ok");
+    stat(b, "같은 원시 데이터 CSV", (csv / cap * 100).toFixed(0) + " %", csv > 0.8 * cap ? "bad" : "");
+    $("bwcalc").textContent = "블록당: RAW " + rawB + " B + RESULT " + resB + " B, R 하나당 EVENT " + evB + " B\n" +
+      "초당 = " + bps.toFixed(3) + " × " + (rawB + resB) + " + " + (hr / 60).toFixed(2) + " × " + evB + " = " + tot.toFixed(0) + " B/s (115200 bps = 11520 B/s)\n" +
+      "비교: 03의 CSV(시각 열 포함 한 줄 약 18 B) × " + fs + " = " + csv + " B/s";
+  }
+  ["bwfs","bwraw"].forEach(function(i){ $(i).addEventListener("change", bw); }); $("bwhr").addEventListener("input", bw);
+
+  /* ---------- 7. 부하 ---------- */
+  function load(){
+    var fs = +$("lfs").value, cy = +$("lcy").value, k = +$("lk").value; $("lcy_v").textContent = cy;
+    var blkCyc = 64e6 * 32 / fs, used = cy * 32 * k, pct = used / blkCyc * 100;
+    var b = $("lstats"); b.innerHTML = "";
+    stat(b, "블록 주기", (32 / fs * 1000).toFixed(0) + " ms");
+    stat(b, "블록당 사이클 예산", Math.round(blkCyc).toLocaleString());
+    stat(b, "분석 사이클", used.toLocaleString());
+    stat(b, "CPU 부하", pct.toFixed(2) + " %", pct > 50 ? "bad" : "ok");
+    $("lcalc").textContent = "예산 = 64 MHz × 32 / " + fs + " Hz = " + Math.round(blkCyc).toLocaleString() + " 사이클\n" +
+      "사용 = " + cy + " 사이클/샘플 × 32 샘플 × " + k + " = " + used.toLocaleString() + " → " + pct.toFixed(2) + " %" +
+      (pct > 100 ? "\n예산을 넘는다 → 블록마다 밀려 결국 overrun" : "");
+  }
+  ["lfs","lk"].forEach(function(i){ $(i).addEventListener("change", load); }); $("lcy").addEventListener("input", load);
+
+  function all(){ ptSim(); frPlot(); frame(); bw(); load(); }
+  all();
+  if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", all);
+})();
+</script>
+</body>
+</html>

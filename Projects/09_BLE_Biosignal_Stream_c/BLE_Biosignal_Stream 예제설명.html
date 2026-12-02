@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>BLE_Biosignal_Stream 예제설명</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* Projects 템플릿 예제설명 공통 토큰 (Examples 예제설명과 같은 체계).
+   색 고정: 작업 A=파랑, 작업 B=주황, 작업 C=보라, 하드웨어/워치독=청록. */
+:root{
+  --bg:#F2F5F7; --surface:#FFFFFF; --surface2:#E7ECF0; --fg:#14222C; --muted:#52636F; --line:#CBD5DC;
+  --c0:#1D4ED8; --c0-soft:#DCE6FB; --c1:#C2410C; --c1-soft:#FDE6DA; --hw:#0F766E; --hw-soft:#D5F0EC; --c2:#7E22CE; --c2-soft:#EEDFFB;
+  --code-bg:#0F1B24; --code-fg:#D7E3EA; --code-cmt:#7F95A3; --code-kw:#8CC7F5; --code-hl:#F3B27A;
+  --warn:#9A3412; --warn-bg:#FFF1E6; --ok:#166534; --ok-bg:#E4F5EA; --bad:#B91C1C;
+  --font-body:"Noto Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,Consolas,"Courier New",monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E171E; --surface:#16232C; --surface2:#1E2F3A; --fg:#E4ECF1; --muted:#9BB0BC; --line:#2F4350;
+  --c0:#7AA2F7; --c0-soft:#1A2A4A; --c1:#FB923C; --c1-soft:#3A2416; --hw:#2DD4BF; --hw-soft:#10332F; --c2:#C79BF5; --c2-soft:#2E1F44;
+  --code-bg:#0A1319; --warn:#FDBA74; --warn-bg:#3A2416; --ok:#86EFAC; --ok-bg:#12301D; --bad:#F87171; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E171E; --surface:#16232C; --surface2:#1E2F3A; --fg:#E4ECF1; --muted:#9BB0BC; --line:#2F4350;
+  --c0:#7AA2F7; --c0-soft:#1A2A4A; --c1:#FB923C; --c1-soft:#3A2416; --hw:#2DD4BF; --hw-soft:#10332F; --c2:#C79BF5; --c2-soft:#2E1F44;
+  --code-bg:#0A1319; --warn:#FDBA74; --warn-bg:#3A2416; --ok:#86EFAC; --ok-bg:#12301D; --bad:#F87171; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:16px;line-height:1.75;margin:0;
+  padding-block:0 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:860px;margin:0 auto}
+header{padding-block:40px 8px}
+.kicker{font-family:var(--font-mono);font-size:13px;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+.kicker a{color:inherit}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.25;margin:8px 0 12px;text-wrap:balance;font-weight:700}
+.lead{color:var(--muted);margin:0;max-width:62ch}
+nav.toc{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0 0}
+nav.toc a{display:block;padding:6px 12px;border:1px solid var(--line);border-radius:6px;color:var(--fg);text-decoration:none;font-size:14px;background:var(--surface)}
+nav.toc a:hover,nav.toc a:focus-visible{border-color:var(--hw);outline:2px solid var(--hw);outline-offset:1px}
+section{margin-top:56px}
+h2{font-size:24px;line-height:1.35;margin:0 0 12px;text-wrap:balance;font-weight:700}
+h3{font-size:18px;margin:28px 0 8px;font-weight:700}
+p{margin:0 0 14px;max-width:68ch}
+ul,ol{margin:0 0 14px;padding-left:22px;max-width:68ch}
+li{margin-bottom:4px}
+code{font-family:var(--font-mono);font-size:.9em;background:var(--surface2);padding:1px 6px;border-radius:4px;overflow-wrap:anywhere}
+.box{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:16px 18px;margin:16px 0}
+.box.warn{background:var(--warn-bg);border-color:var(--warn)} .box.ok{background:var(--ok-bg);border-color:var(--ok)}
+.box > :last-child{margin-bottom:0}
+.label{font-family:var(--font-mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.tablewrap{overflow-x:auto;margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--surface)}
+th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}
+th{background:var(--surface2);font-weight:700;white-space:nowrap}
+td.m{font-family:var(--font-mono);font-size:13.5px}
+.diag{max-width:760px;margin:18px auto}
+.diag svg{display:block;width:100%;height:auto}
+.dg .bx{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+.dg .bx.hw{stroke:var(--hw);fill:var(--hw-soft)} .dg .bx.a{stroke:var(--c0);fill:var(--c0-soft)} .dg .bx.b{stroke:var(--c1);fill:var(--c1-soft)} .dg .bx.c{stroke:var(--c2);fill:var(--c2-soft)}
+.dg .t{font-family:var(--font-body);font-size:13px;fill:var(--fg)}
+.dg .s{font-family:var(--font-mono);font-size:11px;fill:var(--muted)}
+.dg .w{stroke:var(--muted);stroke-width:1.6;fill:none}
+.dg .wh{stroke:var(--hw);stroke-width:2;fill:none}
+.dg .ah{fill:var(--muted)}
+.flow{list-style:none;padding:0;margin:16px 0;display:grid;max-width:none}
+.flow li{display:grid;grid-template-columns:34px 1fr;gap:12px;margin:0;padding:0 0 14px;position:relative}
+.flow li:not(:last-child)::before{content:"";position:absolute;left:16px;top:34px;bottom:0;width:2px;background:var(--line)}
+.flow .n{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-family:var(--font-mono);font-size:14px;font-weight:600;background:var(--surface2);border:2px solid var(--line)}
+.flow li.hw .n{border-color:var(--hw);color:var(--hw)} .flow li.isr .n{border-color:var(--c1);color:var(--c1)} .flow li.cb .n{border-color:var(--c0);color:var(--c0)}
+.flow .tx{min-width:0} .flow .tx b{display:block} .flow .tx span{color:var(--muted);font-size:14.5px}
+.sim{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:18px;margin:16px 0}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 16px;margin:10px 0}
+.ctl label{display:block;font-size:14px;color:var(--muted)}
+.ctl label b{font-family:var(--font-mono);color:var(--fg);font-weight:600}
+.ctl select,.ctl input[type=number]{font-size:15px;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--fg);width:100%;min-height:40px}
+.ctl input[type=range]{width:100%;min-height:32px}
+.regs{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0}
+.stat{border:1px solid var(--line);border-radius:6px;padding:6px 10px;background:var(--bg);min-width:0}
+.stat .k{font-size:12px;color:var(--muted);font-family:var(--font-mono)}
+.stat .v{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.3;overflow-wrap:anywhere}
+.stat.bad .v{color:var(--bad)} .stat.ok .v{color:var(--ok)}
+.wave{border:1px solid var(--line);border-radius:6px;background:var(--bg);margin:8px 0}
+.wave svg{display:block;width:100%;height:auto}
+.calc{font-family:var(--font-mono);font-size:13.5px;line-height:1.65;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 0}
+pre{background:var(--code-bg);color:var(--code-fg);border-radius:8px;padding:14px 16px;overflow-x:auto;margin:0;font-family:var(--font-mono);font-size:13.5px;line-height:1.7;tab-size:2}
+pre code{background:none;padding:0;font-size:inherit;color:inherit}
+.cm{color:var(--code-cmt)} .kw{color:var(--code-kw)} .hl{color:var(--code-hl)}
+.codepair{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;margin:14px 0;align-items:start}
+@media (max-width:760px){.codepair{grid-template-columns:minmax(0,1fr)}}
+.codepair ol{margin:0;padding-left:20px;font-size:15px} .codepair li{margin-bottom:8px}
+.file{font-family:var(--font-mono);font-size:12.5px;color:var(--muted);margin:18px 0 6px}
+details{border:1px solid var(--line);border-radius:8px;background:var(--surface);margin:10px 0}
+summary{cursor:pointer;padding:12px 16px;font-weight:500;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"▸ ";color:var(--hw)} details[open] summary::before{content:"▾ "}
+summary:focus-visible{outline:3px solid var(--fg);outline-offset:-3px;border-radius:8px}
+details .ans{padding:0 16px 14px} details .ans p{margin-bottom:8px}
+footer{margin-top:64px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+footer a{color:var(--c0)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="kicker">STM32 Nucleo-F103RB · Projects · 템플릿 예제설명 · <a href="../README.md">↑ Projects</a></div>
+  <h1>BLE 생체신호 스트림: 두 보드를 UART로 잇기</h1>
+  <p class="lead">STM32F103에는 무선이 없다. 측정은 STM32가 잘하는 일(정확한 샘플링, 실시간 분석)로 두고, 무선은 BLE 칩(nRF52840)에 맡긴다. 두 보드는 UART 한 쌍과 상태선 하나, 리셋선 하나로 이어진다. 이 템플릿은 06 샘플러의 프레임을 Feather nRF52840 Express가 BLE로 중계하고, PC(Python)와 스마트폰(웹 페이지)이 받아 그리게 한다.</p>
+  <nav class="toc" aria-label="목차">
+    <a href="#why">1. 왜 두 보드인가</a><a href="#arch">2. 연결</a><a href="#pins">3. 점퍼·핀·안전</a><a href="#path">4. 데이터 경로</a><a href="#mtu">5. BLE 조각과 처리량</a><a href="#queue">6. 우선순위 큐</a><a href="#cmd">7. 명령과 META</a><a href="#isr">8. ISR·콜백·작업</a><a href="#code">9. 코드 읽기</a><a href="#lab">10. 실험</a><a href="#trouble">11. 한계·트러블슈팅</a><a href="#quiz">12. 확인 문제</a>
+  </nav>
+</header>
+
+<section id="why">
+  <h2>1. 왜 코프로세서(coprocessor) 구조인가</h2>
+  <div class="tablewrap"><table>
+    <tr><th>방법</th><th>장점</th><th>단점</th></tr>
+    <tr><td>BLE 칩 하나로 측정과 무선을 다</td><td>보드 하나, 전력 적음</td><td>지금까지 만든 STM32 코드(06)를 다시 써야 한다. BLE 스택이 CPU 시간을 나눠 써 샘플링 설계가 달라진다</td></tr>
+    <tr><td><b>STM32 + BLE 칩 (이 템플릿)</b></td><td>06을 거의 그대로 쓴다. 측정 타이밍이 무선과 독립이다. 각 칩이 잘하는 일만 한다</td><td>보드 둘, 연결선·전원 순서 관리, 두 펌웨어</td></tr>
+  </table></div>
+  <p>두 칩 사이의 약속은 06에서 이미 정한 이진 프레임 하나뿐이다. Feather는 프레임 내용을 해석하지 않고 CRC만 확인해 넘긴다. 그래서 06에 알고리즘을 더해도 Feather 펌웨어는 바뀌지 않는다.</p>
+</section>
+
+<section id="arch">
+  <h2>2. 연결: 실드 하나에 두 보드</h2>
+  <div class="diag"><svg class="dg" viewBox="0 0 760 270" role="img" aria-label="Nucleo-F103RB가 USART1로 Feather nRF52840에 프레임을 보내고, Feather가 BLE로 PC와 스마트폰에 보낸다. PC7은 연결 상태, PD2는 리셋선이다">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
+    <rect class="bx a" x="10" y="20" width="230" height="200" rx="10"/><text class="t" x="125" y="44" text-anchor="middle">Nucleo-F103RB (stm32/)</text>
+    <text class="s" x="125" y="68" text-anchor="middle">A0·A1 → 06 샘플러 → 프레임</text>
+    <text class="s" x="125" y="92" text-anchor="middle">PA9 USART1_TX (D8)</text>
+    <text class="s" x="125" y="114" text-anchor="middle">PA10 USART1_RX (D2)</text>
+    <text class="s" x="125" y="136" text-anchor="middle">PC7 입력 (D9)</text>
+    <text class="s" x="125" y="158" text-anchor="middle">PD2 오픈 드레인 (CN7.4)</text>
+    <text class="s" x="125" y="190" text-anchor="middle">USART2 → ST-Link: 셸·응답</text>
+    <rect class="bx hw" x="270" y="20" width="150" height="200" rx="10"/><text class="t" x="345" y="44" text-anchor="middle">실드 v1.0</text>
+    <text class="s" x="345" y="92" text-anchor="middle">JP1 2-3 (/DIO8)</text><text class="s" x="345" y="114" text-anchor="middle">JP2 2-3 (/DIO2)</text>
+    <text class="s" x="345" y="136" text-anchor="middle">/DIO9 직결</text><text class="s" x="345" y="158" text-anchor="middle">JP3 2-3</text>
+    <text class="s" x="345" y="190" text-anchor="middle">JP4·JP5 개방 (GND만)</text>
+    <rect class="bx c" x="450" y="20" width="160" height="200" rx="10"/><text class="t" x="530" y="44" text-anchor="middle">Feather nRF52840</text>
+    <text class="s" x="530" y="68" text-anchor="middle">(nrf52840/)</text>
+    <text class="s" x="530" y="92" text-anchor="middle">RX (D1, P0.24)</text><text class="s" x="530" y="114" text-anchor="middle">TX (D0, P0.25)</text>
+    <text class="s" x="530" y="136" text-anchor="middle">D9 (P0.26) 출력</text><text class="s" x="530" y="158" text-anchor="middle">RESET</text>
+    <text class="s" x="530" y="190" text-anchor="middle">자체 USB 전원</text>
+    <path class="w" d="M240,88 H268" marker-end="url(#ar)"/><path class="w" d="M420,88 H448" marker-end="url(#ar)"/>
+    <path class="w" d="M448,110 H422" marker-end="url(#ar)"/><path class="w" d="M268,110 H242" marker-end="url(#ar)"/>
+    <path class="w" d="M448,132 H422" marker-end="url(#ar)"/><path class="w" d="M268,132 H242" marker-end="url(#ar)"/>
+    <path class="w" d="M240,154 H268" marker-end="url(#ar)"/><path class="w" d="M420,154 H448" marker-end="url(#ar)"/>
+    <rect class="bx" x="640" y="40" width="110" height="60" rx="8"/><text class="t" x="695" y="66" text-anchor="middle">PC</text><text class="s" x="695" y="84" text-anchor="middle">ble_viewer.py</text>
+    <rect class="bx" x="640" y="140" width="110" height="60" rx="8"/><text class="t" x="695" y="166" text-anchor="middle">스마트폰</text><text class="s" x="695" y="184" text-anchor="middle">Web Bluetooth</text>
+    <path class="w" d="M610,90 H638" marker-end="url(#ar)" stroke-dasharray="5 4"/><path class="w" d="M610,160 H638" marker-end="url(#ar)" stroke-dasharray="5 4"/>
+    <text class="s" x="624" y="246" text-anchor="middle">BLE NUS (알림 ↔ 쓰기)</text>
+  </svg></div>
+</section>
+
+<section id="pins">
+  <h2>3. 점퍼, 핀, 그리고 지켜야 할 것</h2>
+  <p>실드 v1.0(Rev B)은 Feather를 "호스트"(실드를 혼자 구동)와 "코프로세서"(Nucleo가 호스트) 두 방식으로 쓰도록 점퍼 다섯 개를 두었다. 이 템플릿은 코프로세서 방식이다.</p>
+  <div class="tablewrap"><table>
+    <tr><th>점퍼</th><th>호스트 모드</th><th>코프로세서 (이 템플릿)</th></tr>
+    <tr><td>JP1 Feather RX</td><td>1-2: /DIO0</td><td><b>2-3: /DIO8 = PA9</b></td></tr>
+    <tr><td>JP2 Feather TX</td><td>1-2: /DIO1</td><td><b>2-3: /DIO2 = PA10</b></td></tr>
+    <tr><td>JP3 Feather RESET</td><td>1-2: 실드 리셋</td><td><b>2-3: Nucleo PD2</b></td></tr>
+    <tr><td>JP4 3V, JP5 USB→5V</td><td>닫힘</td><td><b>개방</b> (Feather는 자체 USB 전원)</td></tr>
+  </table></div>
+  <div class="box warn"><div class="label">지켜야 할 것 (실드 README와 넷리스트)</div>
+    <ul>
+      <li><b>전원을 함께</b>: 두 보드가 따로 전원을 받는다. 한쪽만 켜지면 켜진 보드의 출력(UART TX, D9)이 꺼진 보드 입력 핀의 보호 다이오드로 전류를 흘린다(역급전). 함께 켜고 함께 끈다.</li>
+      <li><b>Feather는 Nucleo 핀과 직결된 핀을 입력으로</b>: A0–A5, SPI, I2C, D5, D6, D10–D13은 실드에서 Nucleo 핀과 직결이다. 한 핀은 한 보드만 구동한다.</li>
+      <li><b>D2(NFC2)</b>: Feather 소켓 16번(심볼상 NC)이 /DIO2에 붙어 있고, 코프로세서 모드에서는 Feather TX도 /DIO2에 붙는다. Feather nRF52840 Express에서 그 자리는 D2 = P0.10(NFC2)이다(코어 variant). 출하 때 GPIO 모드(Adafruit 안내서)이므로 입력으로 두면 TX와 부딪치지 않는다. 출력으로 쓰면 안 된다.</li>
+      <li><b>PD2</b>: 오픈 드레인, 평상시 High-Z. 리셋 때만 Low. Nucleo 리셋·업로드 중에는 입력이라 Feather를 리셋하지 않는다.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="path">
+  <h2>4. 데이터 경로: 샘플 하나가 화면까지</h2>
+  <ol class="flow">
+    <li class="hw"><div class="n">1</div><div class="tx"><b>STM32: 06 샘플러</b><span>TIM3 → ADC → DMA로 블록(32샘플)을 만들고 분석한 뒤 RAW·RESULT·EVENT 프레임을 만든다. <code>out 2</code>이면 프레임 바이트가 USART1 송신 링(2 KB)으로 간다.</span></div></li>
+    <li class="hw"><div class="n">2</div><div class="tx"><b>USART1 → Feather Serial1</b><span>115200 bps. Feather 코어의 UART 링 버퍼는 기본 64 B인데 빌드 플래그로 1024 B로 키웠다. BLE 송신이 잠시 막혀도 약 89 ms 분량을 받아 둔다.</span></div></li>
+    <li class="cb"><div class="n">3</div><div class="tx"><b>Feather: 프레임 찾기와 CRC</b><span>동기 바이트·길이로 프레임을 잘라 CRC-16을 확인한다. 깨진 프레임은 여기서 버려 BLE 대역을 아낀다.</span></div></li>
+    <li class="cb"><div class="n">4</div><div class="tx"><b>우선순위 큐 → BLE 알림</b><span>큐(8 KB)에 넣고, 앞에서부터 <code>bleuart.write()</code>로 보낸다. 알림 하나는 MTU − 3 바이트이므로 프레임이 여러 조각이 될 수 있다.</span></div></li>
+    <li class="isr"><div class="n">5</div><div class="tx"><b>수신기: 다시 잇기</b><span>PC(<code>frame_parser.py</code>)와 폰(<code>index.html</code>)의 파서가 조각을 이어 붙여 동기·길이·CRC로 프레임을 복원하고, seq로 잃은 수를 센다.</span></div></li>
+  </ol>
+</section>
+
+<section id="mtu">
+  <h2>5. BLE 조각과 처리량</h2>
+  <p>BLE 연결은 정해진 간격(연결 간격)마다 짧게 만나 패킷을 주고받는다. 알림 하나에 실을 수 있는 데이터는 MTU − 3 바이트이다. 처리량의 대략은 "한 연결 간격에 보내는 알림 수 × (MTU − 3) ÷ 연결 간격"이다. 알림 수는 칩·스택·중앙 장치(폰·PC)가 정해 장치마다 다르므로, 아래 계산기는 그 값을 가정으로 넣는다.</p>
+  <div class="sim">
+    <div class="ctl">
+      <label>MTU<select id="mmtu"><option>23</option><option>128</option><option selected>247</option></select></label>
+      <label>연결 간격 <b id="mci_v">15</b> ms<input type="range" id="mci" min="7.5" max="100" step="2.5" value="15"></label>
+      <label>간격당 알림 수 (가정) <b id="mpk_v">2</b><input type="range" id="mpk" min="1" max="10" step="1" value="2"></label>
+      <label>fs<select id="mfs"><option>125</option><option selected>250</option><option>500</option></select></label>
+      <label>RAW 프레임<select id="mraw"><option value="1" selected>보냄</option><option value="0">안 보냄</option></select></label>
+    </div>
+    <div class="wave"><svg id="msvg" viewBox="0 0 760 90" role="img" aria-label="프레임 하나가 MTU에 따라 나뉘는 모습"></svg></div>
+    <div class="regs" id="mstats"></div>
+    <div class="calc" id="mcalc" aria-live="polite"></div>
+  </div>
+  <p>Feather는 <code>configPrphBandwidth(BANDWIDTH_MAX)</code>로 MTU 247을 받을 준비를 하고, 연결 뒤 MTU 247·2M PHY·긴 데이터 길이를 <em>요청</em>한다(Adafruit throughput 예제와 같은 방법). 받아들일지는 중앙 장치가 정한다. 실제 값은 Feather USB 시리얼의 <code>mtu</code>로 확인한다. 실측 처리량은 확인 못함이다.</p>
+</section>
+
+<section id="queue">
+  <h2>6. 우선순위 큐: 무엇을 먼저 버리나</h2>
+  <p>BLE는 순간적으로 끊기거나 느려진다(폰이 다른 일을 하거나 전파가 나쁠 때). 그동안 STM32는 계속 프레임을 보낸다. Feather 큐(8 KB)가 차 가면 무엇을 버릴지 정해야 한다. 이 템플릿은 남은 자리가 2 KB 아래로 내려가면 RAW부터 버리고, 심박수(RESULT)와 R 피크(EVENT)는 끝까지 지킨다.</p>
+  <div class="sim">
+    <div class="ctl">
+      <label>BLE 처리량 <b id="qbw_v">3</b> kB/s<input type="range" id="qbw" min="0.5" max="10" step="0.5" value="3"></label>
+      <label>끊김 시작 <b id="qs_v">3</b> s<input type="range" id="qs" min="1" max="10" step="0.5" value="3"></label>
+      <label>끊김 길이 <b id="ql_v">8</b> s<input type="range" id="ql" min="0" max="10" step="0.5" value="8"></label>
+      <label>정책<select id="qp"><option value="1" selected>RAW 먼저 버림 (이 템플릿)</option><option value="0">들어온 순서대로, 넘치면 버림</option></select></label>
+    </div>
+    <div class="wave"><svg id="qsvg" viewBox="0 0 760 160" role="img" aria-label="큐 사용량과 버린 프레임"></svg></div>
+    <div class="regs" id="qstats"></div>
+    <div class="calc" id="qcalc" aria-live="polite"></div>
+  </div>
+  <p>"순서대로" 정책은 큐가 차면 다음 프레임을 종류와 상관없이 버린다. 그러면 끊김 동안 RESULT·EVENT도 RAW와 같은 비율로 사라진다. 우선순위 정책에서는 RAW만 빈다. 화면의 파형에 구멍이 나도 심박수 숫자와 R 표시는 이어진다.</p>
+</section>
+
+<section id="cmd">
+  <h2>7. 거꾸로 가는 길: 명령과 META 재전송</h2>
+  <ul>
+    <li><b>명령</b>: 폰·PC가 NUS RX 특성에 "start\n"을 쓰면 Feather가 그대로 Serial1로 보낸다. STM32의 <code>link_poll()</code>이 줄을 모아 <code>cli_exec_line()</code>으로 06 셸과 같은 파서를 부른다. 그래서 셸 명령 표를 하나만 관리하면 된다.</li>
+    <li><b>응답</b>: 명령의 응답 텍스트는 printf라 USART2(ST-Link)로 나간다. BLE 쪽은 바뀐 결과를 RESULT·META 프레임으로 본다. 응답을 BLE로도 받으려면 텍스트 프레임 종류를 하나 더한다(확장 과제).</li>
+    <li><b>META 재전송</b>: 수신기는 META 프레임에서 fs와 결과 값 이름을 안다. 그런데 측정이 이미 돌고 있을 때 늦게 연결하면 처음 META를 놓친다. 그래서 Feather가 연결·구독 상태를 D9(→ PC7)로 알리고, STM32가 그 상승 가장자리에서 META를 다시 보낸다.</li>
+    <li><b>Feather 리셋</b>: <code>ble_reset</code>은 PD2를 10 ms Low로 당긴다. Feather가 응답하지 않을 때 Nucleo가 감시자(supervisor)로 동작하는 확장의 출발점이다.</li>
+  </ul>
+</section>
+
+<section id="isr">
+  <h2>8. ISR, 콜백, 작업</h2>
+  <div class="tablewrap"><table>
+    <tr><th>보드</th><th>함수</th><th>문맥</th><th>하는 일</th></tr>
+    <tr><td>STM32</td><td class="m">USART1_IRQHandler</td><td>ISR</td><td>HAL이 RXNE·TXE·TC·오류를 콜백으로</td></tr>
+    <tr><td>STM32</td><td class="m">HAL_UART_*Callback → link_uart_*</td><td>ISR</td><td>콜백은 모든 UART가 공유하므로 app_cli.c에 두고, huart1이면 app_link.c로 넘긴다(weak 함수 대체)</td></tr>
+    <tr><td>STM32</td><td class="m">task_link (5 ms)</td><td>main</td><td>명령 줄 실행, PC7 가장자리에서 META</td></tr>
+    <tr><td>Feather</td><td class="m">loop()</td><td>FreeRTOS 작업</td><td>Serial1 비우기 → 프레임·CRC → 큐 → 한 프레임 송신, BLE → Serial1</td></tr>
+    <tr><td>Feather</td><td class="m">connect_callback</td><td>BLE 작업</td><td>PHY·데이터 길이·MTU 요청</td></tr>
+  </table></div>
+  <p>Adafruit nRF52 코어는 FreeRTOS 위에서 돈다. <code>bleuart.write()</code>가 알림 버퍼를 기다리는 동안(최대 100 ms) loop 작업은 멈추지만, UART 수신은 인터럽트가 1024 B 링 버퍼에 계속 받는다. 버퍼를 키운 이유이다.</p>
+</section>
+
+<section id="code">
+  <h2>9. 코드 읽기</h2>
+  <div class="file">nrf52840/src/main.cpp — enqueue()</div>
+  <div class="codepair">
+<pre><code>uint8_t type = f[2];
+uint32_t fr = q_free();
+<span class="kw">if</span> (type == 0x01 &amp;&amp; fr &lt; RAW_RESERVE + n + 2) {
+  st_rawdrop++; <span class="kw">return</span>;      <span class="cm">/* RAW는 여유 있을 때만 */</span>
+}
+<span class="kw">if</span> (fr &lt; n + 2) { st_drop++; <span class="kw">return</span>; }
+q_put(n &amp; 0xFF); q_put(n &gt;&gt; 8);
+<span class="kw">for</span> (i = 0; i &lt; n; i++) q_put(f[i]);</code></pre>
+    <ol><li>큐에는 "길이 2 B + 프레임"을 통째로 넣는다. 프레임 중간에서 잘리는 일이 없다.</li><li>RAW만 2 KB를 남기고 들어온다. 남은 2 KB는 RESULT·EVENT·META의 자리이다.</li></ol>
+  </div>
+  <div class="file">nrf52840/src/main.cpp — loop()</div>
+  <div class="codepair">
+<pre><code><span class="kw">while</span> (Serial1.available()) parse_byte(Serial1.read());
+<span class="kw">bool</span> ready = Bluefruit.connected() &amp;&amp; bleuart.notifyEnabled();
+digitalWrite(PIN_CONN, ready);     <span class="cm">/* → Nucleo PC7 */</span>
+<span class="kw">if</span> (!ready) qt = qh;              <span class="cm">/* 연결 없으면 비움 */</span>
+<span class="kw">else</span> send_one();
+<span class="kw">while</span> (bleuart.available()) Serial1.write(bleuart.read());</code></pre>
+    <ol><li>한 바퀴에 프레임 하나만 보내고 다시 Serial1을 비운다. 송신이 수신을 오래 굶기지 않게 한다.</li><li>보내기에 실패한 프레임은 큐에 남는다(다음 바퀴에 다시).</li><li>BLE에서 온 바이트는 해석하지 않고 넘긴다. 명령 해석은 STM32 셸의 몫이다.</li></ol>
+  </div>
+  <div class="file">stm32/Core/Src/app_cli.c — 공유 콜백 나누기</div>
+  <div class="codepair">
+<pre><code>__attribute__((weak)) <span class="kw">void</span> link_uart_rx_cplt(UART_HandleTypeDef *h) {}
+<span class="kw">void</span> HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
+  <span class="kw">if</span> (huart != s_huart) { link_uart_rx_cplt(huart); <span class="kw">return</span>; }
+  ...  <span class="cm">/* USART2 셸 */</span>
+}</code></pre>
+    <ol><li>HAL 콜백은 이름이 하나라 UART가 둘이면 한 함수 안에서 나눠야 한다.</li><li>weak 함수를 두면 app_link.c가 없는 06에서는 아무 일도 안 하고, 09에서는 app_link.c의 정의가 대신한다.</li></ol>
+  </div>
+</section>
+
+<section id="lab">
+  <h2>10. 실험</h2>
+  <h3>실험 A. 유선으로 먼저</h3>
+  <p>Feather 없이 <code>set out 1</code>로 06 뷰어(<code>python host_pc/serial_viewer.py --port COMx --synth</code>)가 동작하는지 본다. 그다음 <code>set out 2</code>로 바꾸고 AD2 로직 분석기로 DIO8(J10.15)의 UART 파형을 디코딩해 프레임 바이트(A5 5A ...)를 확인한다.</p>
+  <h3>실험 B. BLE 연결</h3>
+  <p>Feather 펌웨어를 올리고 두 보드를 함께 켠다. PC에서 <code>python host_pc/ble_viewer.py --synth</code>. Feather USB 시리얼의 <code>mtu</code>, <code>B/s</code>, <code>rawdrop</code>을 기록한다. STM32 셸의 <code>ble</code>로 PC7 상태와 링크 카운터를 본다.</p>
+  <h3>실험 C. 스마트폰</h3>
+  <p><code>host_mobile/index.html</code>을 HTTPS(또는 PC의 localhost)로 열어 연결한다. "hr_ecg", "stats" 버튼으로 알고리즘을 바꾸고 화면이 따라오는지 본다. 같은 시험을 PC와 폰에서 했을 때 <code>mtu</code>가 다르면 처리량도 다르다.</p>
+  <h3>실험 D. 끊김과 우선순위</h3>
+  <p>폰을 들고 멀리 가거나 금속 상자로 Feather를 가려 연결을 약하게 만든다. Feather의 <code>rawdrop</code>이 늘어나는 동안 화면의 bpm이 계속 갱신되는지 본다. 6절 시뮬레이터와 비교한다.</p>
+</section>
+
+<section id="trouble">
+  <h2>11. 설계상 한계와 트러블슈팅</h2>
+  <div class="tablewrap"><table>
+    <tr><th>증상</th><th>원인과 조치</th></tr>
+    <tr><td>BLE 장치가 안 보인다</td><td>Feather 펌웨어, 광고 이름 <code>F103-BioSignal</code>, 파란 LED(연결 시 켜짐)를 본다. 폰은 위치 권한·블루투스 권한이 필요할 수 있다</td></tr>
+    <tr><td>연결은 되는데 데이터가 없다</td><td>STM32가 <code>out 2</code>이고 <code>start</code> 상태인지, 점퍼 JP1·JP2가 2-3인지 본다. Feather 시리얼의 <code>in</code>이 0이면 UART가 안 들어온다</td></tr>
+    <tr><td>Feather <code>crc</code>가 는다</td><td>UART 배선·GND, 두 보드 보레이트(115200)를 본다. Feather 링 버퍼가 넘치면(BLE가 오래 막힘)도 생긴다</td></tr>
+    <tr><td>수신기 <code>lost</code>는 느는데 Feather <code>crc</code>는 0</td><td>Feather가 큐에서 버렸거나(<code>rawdrop</code>, <code>drop</code>) 연결 전 프레임이다. 정상 동작일 수 있다</td></tr>
+    <tr><td>명령이 안 먹는다</td><td>JP2 2-3, PA10 수신을 본다. STM32 셸의 <code>ble</code>에서 <code>lines</code>가 느는지 확인한다. 응답은 USART2 터미널에 나온다</td></tr>
+    <tr><td>한쪽 보드만 켰더니 이상하다</td><td>역급전이다. 두 보드를 끄고 함께 켠다</td></tr>
+  </table></div>
+  <p>설계상 한계: 명령 응답이 BLE로 오지 않는다. 연결 전 데이터는 남지 않는다. 처리량은 중앙 장치에 따라 다르고 실측하지 않았다. v0.9(Rev A) 실드에는 코프로세서 점퍼가 없어 USART3_TX(PB10 = D6) → Feather D6 단방향 대안만 가능하다(README, 시험 안 함).</p>
+</section>
+
+<section id="quiz">
+  <h2>12. 확인 문제</h2>
+  <details><summary>Q1. MTU가 23으로 협상되면 RAW 프레임(142 B) 하나는 알림 몇 개가 되나? 247이면?</summary><div class="ans"><p>알림 하나 = MTU − 3. 23이면 20 B씩 ⌈142/20⌉ = 8개, 247이면 244 B에 한 번에 들어가 1개이다. 알림 수가 많을수록 연결 간격 안에 다 보내기 어렵다. 5절 계산기로 확인한다.</p></div></details>
+  <details><summary>Q2. Feather에서 CRC를 확인하지 않고 바이트를 그대로 BLE로 넘기면 무엇이 달라지나?</summary><div class="ans"><p>동작은 한다. 수신기의 파서가 어차피 CRC를 확인한다. 하지만 UART에서 깨진 바이트도 BLE 대역을 쓰고, 프레임 경계를 모르므로 "RAW만 먼저 버리기" 같은 프레임 단위 우선순위를 할 수 없다. 이 템플릿이 Feather에서 프레임을 찾는 이유는 우선순위 때문이다.</p></div></details>
+  <details><summary>Q3. 두 보드 중 Nucleo만 USB에서 뺐다(Feather는 켜짐). 무엇이 일어날 수 있나?</summary><div class="ans"><p>Feather TX(High)와 D9 출력이 꺼진 Nucleo의 PA10·PC7 입력 보호 다이오드를 거쳐 Nucleo의 3.3 V 레일로 전류를 흘린다(역급전). Nucleo가 반쯤 켜진 이상한 상태가 될 수 있고 핀이 상할 수 있다. 실드 README는 또 Feather 리셋 풀업 전류가 PD2 보호 다이오드로 흘러 Feather가 리셋 상태에 머물 수 있다고 적는다. 두 보드를 함께 켜고 끈다.</p></div></details>
+  <details><summary>Q4. 06의 HAL UART 콜백을 그대로 두고 app_link.c에 HAL_UART_RxCpltCallback을 하나 더 정의하면?</summary><div class="ans"><p>같은 이름의 강한(strong) 정의가 두 개라 링크 오류(multiple definition)가 난다. HAL 콜백은 weak 함수 하나를 사용자가 한 번 덮어쓰는 구조라, UART가 여럿이면 한 함수 안에서 huart로 나눠야 한다. 이 템플릿은 app_cli.c의 콜백이 나누고, 셸이 아닌 UART는 weak 함수 link_uart_*로 넘긴다.</p></div></details>
+  <details><summary>Q5. 연결 순간 META를 다시 보내지 않으면 늦게 연결한 폰 화면에서 무엇이 틀리나?</summary><div class="ans"><p>폰은 fs를 모르고 기본값(250)을 쓰며, 결과 값 이름(bpm_x10 등)을 몰라 bpm을 표시하지 못한다. fs를 500으로 바꾼 상태였다면 시간축이 두 배로 틀린다. 그래서 상태선(D9 → PC7)의 상승에서 META를 다시 보낸다.</p></div></details>
+</section>
+
+<section>
+  <h2>정리</h2>
+  <div class="box ok">
+    <ol>
+      <li><b>측정은 STM32, 무선은 BLE 칩.</b> 둘 사이의 약속은 06의 이진 프레임 하나. Feather는 내용 대신 CRC만 확인해 넘긴다.</li>
+      <li><b>코프로세서 모드 = JP1·JP2·JP3 2-3, JP4·JP5 개방.</b> PA9 → Feather RX, Feather TX → PA10, D9 → PC7, PD2 → RESET. 두 보드 전원은 함께. Feather의 직결 핀(D2 포함)은 입력.</li>
+      <li><b>알림 하나 = MTU − 3 바이트.</b> 142 B 프레임은 MTU 23이면 8조각, 247이면 1조각. 수신기는 동기·길이·CRC로 다시 잇고 seq로 잃은 수를 센다.</li>
+      <li><b>막힐 때를 대비한 버퍼와 우선순위.</b> UART 링 1024 B(약 89 ms), 큐 8 KB, 남은 자리 &lt; 2 KB면 RAW부터 버린다. RESULT·EVENT는 지킨다.</li>
+      <li><b>명령은 같은 셸로, 설정은 META로.</b> BLE 명령 → USART1 → cli_exec_line(). 연결 순간 META 재전송.</li>
+    </ol>
+  </div>
+  <p>한 걸음 더: 응답 텍스트 프레임, Feather 감시·자동 리셋(PD2), 측정 시각과 폰 시각 맞추기(연결 이벤트 기준)를 더하면 실험실 밖에서 쓸 수 있는 무선 계측기의 뼈대가 된다.</p>
+</section>
+
+<footer>
+  <p>Projects/09_BLE_Biosignal_Stream_c · STM32 HAL + Feather Arduino(Adafruit Bluefruit nRF52) · 근거: AD2_extension v1.0 넷리스트·README, UM1724 Rev 17(p31), Adafruit nRF52 Arduino 코어(PlatformIO framework-arduinoadafruitnrf52 1.10601: variant.cpp, RingBuffer.h, Bluefruit52Lib bluefruit.cpp·BLEUart.cpp·BLECharacteristic.cpp, throughput 예제), Adafruit "Introducing the Adafruit nRF52840 Feather"(D2/NFC2). 실제 BLE 연결·실보드 확인 못함.</p>
+  <p><a href="README.md">README</a> · <a href="../README.md">Projects 목록</a> · 이전: <a href="../08_Pulse_Timing_Capture_c/Pulse_Timing_Capture%20예제설명.html">08_Pulse_Timing_Capture</a> · <a href="host_mobile/index.html">스마트폰 수신 화면</a></p>
+</footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  function $(id){ return document.getElementById(id); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, txt){ var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (txt != null) e.textContent = txt; return e; }
+  function css(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+  function stat(box, k, v, cls){ var d = document.createElement("div"); d.className = "stat" + (cls ? " " + cls : ""); d.innerHTML = '<div class="k">' + k + '</div><div class="v">' + v + '</div>'; box.appendChild(d); }
+  function clr(s){ while (s.firstChild) s.removeChild(s.firstChild); }
+  function txt(svg, x, y, s, a, col){ svg.appendChild(el("text", {x:x, y:y, "text-anchor":a || "start", "font-size":10, "font-family":"JetBrains Mono,monospace", fill:col || css("--muted")}, s)); }
+
+  /* ---------- 5. MTU와 처리량 ---------- */
+  function mtu(){
+    var m = +$("mmtu").value, ci = +$("mci").value, pk = +$("mpk").value, fs = +$("mfs").value, raw = +$("mraw").value;
+    $("mci_v").textContent = ci; $("mpk_v").textContent = pk;
+    var pay = m - 3, frame = 142, chunks = Math.ceil(frame / pay);
+    var need = fs / 32 * ((raw ? 142 : 0) + 30) + 72 / 60 * 17;           /* B/s */
+    var cap = pk * pay / (ci / 1000);
+    var svg = $("msvg"); clr(svg);
+    var x0 = 20, x1 = 740, sx = function(b){ return x0 + (x1 - x0) * b / frame; };
+    for (var c = 0; c < chunks; c++){
+      var a = c * pay, b = Math.min(frame, a + pay);
+      svg.appendChild(el("rect", {x:sx(a) + 1, y:20, width:Math.max(2, sx(b) - sx(a) - 2), height:30, rx:3, fill:css(c % 2 ? "--c2-soft" : "--c0-soft"), stroke:css(c % 2 ? "--c2" : "--c0")}));
+      if (sx(b) - sx(a) > 30) txt(svg, (sx(a) + sx(b)) / 2, 40, (b - a) + " B", "middle");
+    }
+    txt(svg, x0, 72, "RAW 프레임 142 B → 알림 " + chunks + "개 (MTU " + m + ", 알림당 " + pay + " B)");
+    var b0 = $("mstats"); b0.innerHTML = "";
+    stat(b0, "필요 대역", (need / 1000).toFixed(2) + " kB/s");
+    stat(b0, "추정 용량", (cap / 1000).toFixed(1) + " kB/s", cap < need ? "bad" : "ok");
+    stat(b0, "여유", (cap / need).toFixed(1) + " 배", cap < 1.5 * need ? "bad" : "ok");
+    stat(b0, "프레임당 알림", chunks);
+    $("mcalc").textContent =
+      "필요 = (" + fs + "/32 블록/s) × (" + (raw ? "142 + " : "") + "30 B) + EVENT ≈ " + need.toFixed(0) + " B/s\n" +
+      "추정 용량 = " + pk + " 알림 × " + pay + " B ÷ " + ci + " ms = " + cap.toFixed(0) + " B/s  (간격당 알림 수는 가정값)\n" +
+      (cap < need ? "용량이 모자란다 → Feather 큐가 차고 RAW가 버려진다. RAW를 끄거나(set raw 0) fs를 낮춘다." : "여유가 있다. 다만 실제 용량은 중앙 장치·전파 상태에 따라 수시로 줄어든다.");
+  }
+  ["mmtu","mfs","mraw"].forEach(function(i){ $(i).addEventListener("change", mtu); }); ["mci","mpk"].forEach(function(i){ $(i).addEventListener("input", mtu); });
+
+  /* ---------- 6. 우선순위 큐 ---------- */
+  function queueSim(){
+    var bw = +$("qbw").value * 1000, s0 = +$("qs").value, L = +$("ql").value, pol = +$("qp").value;
+    $("qbw_v").textContent = $("qbw").value; $("qs_v").textContent = s0; $("ql_v").textContent = L;
+    var Q = 8192, RES = 2048, END = 15, dt = 0.128, t, q = [], used = 0;
+    var cnt = {rawIn:0, rawDrop:0, keyIn:0, keyDrop:0}, pts = [], credit = 0, bpmGap = 0, lastKey = 0, maxGap = 0;
+    for (t = 0; t < END; t += dt){
+      /* 블록마다 RAW 142 + RESULT 30, 박동(0.83 s)마다 EVENT 17 */
+      var arr = [{k:"raw", n:142}, {k:"key", n:30}];
+      if (Math.floor(t / 0.833) !== Math.floor((t - dt) / 0.833)) arr.push({k:"key", n:17});
+      arr.forEach(function(f){
+        if (f.k === "raw") cnt.rawIn++; else cnt.keyIn++;
+        var free = Q - used;
+        if (pol && f.k === "raw" && free < RES + f.n + 2){ cnt.rawDrop++; return; }
+        if (free < f.n + 2){ if (f.k === "raw") cnt.rawDrop++; else cnt.keyDrop++; return; }
+        q.push(f); used += f.n + 2;
+      });
+      var up = !(t >= s0 && t < s0 + L);
+      if (up){
+        credit += bw * dt;
+        while (q.length && credit >= q[0].n){ credit -= q[0].n; used -= q[0].n + 2; if (q[0].k === "key") lastKey = t; q.shift(); }
+        if (!q.length) credit = Math.min(credit, bw * dt);
+      } else credit = 0;
+      if (t - lastKey > maxGap && t > 0.5) maxGap = t - lastKey;
+      pts.push([t, used, up]);
+    }
+    var svg = $("qsvg"); clr(svg);
+    var x0 = 50, x1 = 750, sx = function(v){ return x0 + (x1 - x0) * v / END; }, sy = function(u){ return 130 - 110 * u / Q; };
+    svg.appendChild(el("rect", {x:sx(s0), y:20, width:sx(Math.min(END, s0 + L)) - sx(s0), height:110, fill:css("--bad"), opacity:0.12}));
+    svg.appendChild(el("line", {x1:x0, y1:sy(Q - RES), x2:x1, y2:sy(Q - RES), stroke:css("--c1"), "stroke-dasharray":"4 3"}));
+    txt(svg, x1, sy(Q - RES) - 4, "RAW 한계 (남은 2 KB)", "end", css("--c1"));
+    var d = ""; pts.forEach(function(p, i){ d += (i ? " L" : "M") + sx(p[0]).toFixed(1) + "," + sy(p[1]).toFixed(1); });
+    svg.appendChild(el("path", {d:d, fill:"none", stroke:css("--c0"), "stroke-width":1.8}));
+    txt(svg, 4, sy(Q) + 4, "8 KB"); txt(svg, 4, sy(0) + 4, "0");
+    for (var g = 0; g <= END; g += 3) txt(svg, sx(g), 150, g + " s", "middle");
+    var b = $("qstats"); b.innerHTML = "";
+    stat(b, "RAW 버림", cnt.rawDrop + " / " + cnt.rawIn, cnt.rawDrop ? "bad" : "ok");
+    stat(b, "RESULT·EVENT 버림", cnt.keyDrop + " / " + cnt.keyIn, cnt.keyDrop ? "bad" : "ok");
+    stat(b, "필요 대역", "1.36 kB/s");
+    $("qcalc").textContent =
+      "250 Hz: 블록마다 RAW 142 B + RESULT 30 B (+ 박동마다 EVENT 17 B) ≈ 1.36 kB/s,  BLE " + (bw / 1000) + " kB/s\n" +
+      (bw < 1360 ? "BLE가 평균 대역보다 느리다 → 끊김이 없어도 큐가 차 간다.\n" : "") +
+      "끊김 " + L + " s 동안 쌓이는 양 ≈ " + (1.36 * L).toFixed(1) + " kB, 큐 8 KB" +
+      (pol ? " (RAW는 6 KB까지만)" : "") + "\n" +
+      (pol ? "우선순위: RAW만 버리고 결과·사건은 남긴다." : "순서대로: 큐가 차면 종류와 상관없이 버린다.");
+  }
+  ["qbw","qs","ql"].forEach(function(i){ $(i).addEventListener("input", queueSim); }); $("qp").addEventListener("change", queueSim);
+
+  function all(){ mtu(); queueSim(); }
+  all();
+  if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", all);
+})();
+</script>
+</body>
+</html>

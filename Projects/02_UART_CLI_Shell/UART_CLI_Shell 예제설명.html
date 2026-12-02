@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>UART_CLI_Shell 예제설명</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* Projects 템플릿 예제설명 공통 토큰 (Examples 예제설명과 같은 체계).
+   색 고정: 작업 A=파랑, 작업 B=주황, 작업 C=보라, 하드웨어/워치독=청록. */
+:root{
+  --bg:#F2F5F7; --surface:#FFFFFF; --surface2:#E7ECF0; --fg:#14222C; --muted:#52636F; --line:#CBD5DC;
+  --c0:#1D4ED8; --c0-soft:#DCE6FB; --c1:#C2410C; --c1-soft:#FDE6DA; --hw:#0F766E; --hw-soft:#D5F0EC; --c2:#7E22CE; --c2-soft:#EEDFFB;
+  --code-bg:#0F1B24; --code-fg:#D7E3EA; --code-cmt:#7F95A3; --code-kw:#8CC7F5; --code-hl:#F3B27A;
+  --warn:#9A3412; --warn-bg:#FFF1E6; --ok:#166534; --ok-bg:#E4F5EA; --bad:#B91C1C;
+  --font-body:"Noto Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,Consolas,"Courier New",monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E171E; --surface:#16232C; --surface2:#1E2F3A; --fg:#E4ECF1; --muted:#9BB0BC; --line:#2F4350;
+  --c0:#7AA2F7; --c0-soft:#1A2A4A; --c1:#FB923C; --c1-soft:#3A2416; --hw:#2DD4BF; --hw-soft:#10332F; --c2:#C79BF5; --c2-soft:#2E1F44;
+  --code-bg:#0A1319; --warn:#FDBA74; --warn-bg:#3A2416; --ok:#86EFAC; --ok-bg:#12301D; --bad:#F87171; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E171E; --surface:#16232C; --surface2:#1E2F3A; --fg:#E4ECF1; --muted:#9BB0BC; --line:#2F4350;
+  --c0:#7AA2F7; --c0-soft:#1A2A4A; --c1:#FB923C; --c1-soft:#3A2416; --hw:#2DD4BF; --hw-soft:#10332F; --c2:#C79BF5; --c2-soft:#2E1F44;
+  --code-bg:#0A1319; --warn:#FDBA74; --warn-bg:#3A2416; --ok:#86EFAC; --ok-bg:#12301D; --bad:#F87171; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:16px;line-height:1.75;margin:0;
+  padding-block:0 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:860px;margin:0 auto}
+header{padding-block:40px 8px}
+.kicker{font-family:var(--font-mono);font-size:13px;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+.kicker a{color:inherit}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.25;margin:8px 0 12px;text-wrap:balance;font-weight:700}
+.lead{color:var(--muted);margin:0;max-width:62ch}
+nav.toc{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0 0}
+nav.toc a{display:block;padding:6px 12px;border:1px solid var(--line);border-radius:6px;color:var(--fg);text-decoration:none;font-size:14px;background:var(--surface)}
+nav.toc a:hover,nav.toc a:focus-visible{border-color:var(--hw);outline:2px solid var(--hw);outline-offset:1px}
+section{margin-top:56px}
+h2{font-size:24px;line-height:1.35;margin:0 0 12px;text-wrap:balance;font-weight:700}
+h3{font-size:18px;margin:28px 0 8px;font-weight:700}
+p{margin:0 0 14px;max-width:68ch}
+ul,ol{margin:0 0 14px;padding-left:22px;max-width:68ch}
+li{margin-bottom:4px}
+code{font-family:var(--font-mono);font-size:.9em;background:var(--surface2);padding:1px 6px;border-radius:4px;overflow-wrap:anywhere}
+.box{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:16px 18px;margin:16px 0}
+.box.warn{background:var(--warn-bg);border-color:var(--warn)} .box.ok{background:var(--ok-bg);border-color:var(--ok)}
+.box > :last-child{margin-bottom:0}
+.label{font-family:var(--font-mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.tablewrap{overflow-x:auto;margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--surface)}
+th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}
+th{background:var(--surface2);font-weight:700;white-space:nowrap}
+td.m{font-family:var(--font-mono);font-size:13.5px}
+.diag{max-width:760px;margin:18px auto}
+.diag svg{display:block;width:100%;height:auto}
+.dg .bx{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+.dg .bx.hw{stroke:var(--hw);fill:var(--hw-soft)} .dg .bx.a{stroke:var(--c0);fill:var(--c0-soft)} .dg .bx.b{stroke:var(--c1);fill:var(--c1-soft)} .dg .bx.c{stroke:var(--c2);fill:var(--c2-soft)}
+.dg .t{font-family:var(--font-body);font-size:13px;fill:var(--fg)}
+.dg .s{font-family:var(--font-mono);font-size:11px;fill:var(--muted)}
+.dg .w{stroke:var(--muted);stroke-width:1.6;fill:none}
+.dg .wh{stroke:var(--hw);stroke-width:2;fill:none}
+.dg .ah{fill:var(--muted)}
+.flow{list-style:none;padding:0;margin:16px 0;display:grid;max-width:none}
+.flow li{display:grid;grid-template-columns:34px 1fr;gap:12px;margin:0;padding:0 0 14px;position:relative}
+.flow li:not(:last-child)::before{content:"";position:absolute;left:16px;top:34px;bottom:0;width:2px;background:var(--line)}
+.flow .n{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-family:var(--font-mono);font-size:14px;font-weight:600;background:var(--surface2);border:2px solid var(--line)}
+.flow li.hw .n{border-color:var(--hw);color:var(--hw)} .flow li.isr .n{border-color:var(--c1);color:var(--c1)} .flow li.cb .n{border-color:var(--c0);color:var(--c0)}
+.flow .tx{min-width:0} .flow .tx b{display:block} .flow .tx span{color:var(--muted);font-size:14.5px}
+.sim{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:18px;margin:16px 0}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 16px;margin:10px 0}
+.ctl label{display:block;font-size:14px;color:var(--muted)}
+.ctl label b{font-family:var(--font-mono);color:var(--fg);font-weight:600}
+.ctl select,.ctl input[type=number]{font-size:15px;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--fg);width:100%;min-height:40px}
+.ctl input[type=range]{width:100%;min-height:32px}
+.regs{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0}
+.stat{border:1px solid var(--line);border-radius:6px;padding:6px 10px;background:var(--bg);min-width:0}
+.stat .k{font-size:12px;color:var(--muted);font-family:var(--font-mono)}
+.stat .v{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.3;overflow-wrap:anywhere}
+.stat.bad .v{color:var(--bad)} .stat.ok .v{color:var(--ok)}
+.wave{border:1px solid var(--line);border-radius:6px;background:var(--bg);margin:8px 0}
+.wave svg{display:block;width:100%;height:auto}
+.calc{font-family:var(--font-mono);font-size:13.5px;line-height:1.65;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 0}
+pre{background:var(--code-bg);color:var(--code-fg);border-radius:8px;padding:14px 16px;overflow-x:auto;margin:0;font-family:var(--font-mono);font-size:13.5px;line-height:1.7;tab-size:2}
+pre code{background:none;padding:0;font-size:inherit;color:inherit}
+.cm{color:var(--code-cmt)} .kw{color:var(--code-kw)} .hl{color:var(--code-hl)}
+.codepair{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;margin:14px 0;align-items:start}
+@media (max-width:760px){.codepair{grid-template-columns:minmax(0,1fr)}}
+.codepair ol{margin:0;padding-left:20px;font-size:15px} .codepair li{margin-bottom:8px}
+.file{font-family:var(--font-mono);font-size:12.5px;color:var(--muted);margin:18px 0 6px}
+details{border:1px solid var(--line);border-radius:8px;background:var(--surface);margin:10px 0}
+summary{cursor:pointer;padding:12px 16px;font-weight:500;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"▸ ";color:var(--hw)} details[open] summary::before{content:"▾ "}
+summary:focus-visible{outline:3px solid var(--fg);outline-offset:-3px;border-radius:8px}
+details .ans{padding:0 16px 14px} details .ans p{margin-bottom:8px}
+footer{margin-top:64px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+footer a{color:var(--c0)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.term{font-family:var(--font-mono);font-size:13.5px;line-height:1.6;background:var(--code-bg);color:var(--code-fg);border-radius:8px;padding:12px 14px;min-height:150px;max-height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0}
+.term .p{color:var(--code-hl)} .term .e{color:#F87171}
+.termin{display:flex;gap:8px;flex-wrap:wrap}
+.termin input{flex:1 1 220px;min-width:0;font-family:var(--font-mono);font-size:15px;padding:8px 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--fg);min-height:42px}
+.termin button,.btnrow button{font-size:14px;padding:8px 14px;border-radius:6px;border:1px solid var(--line);background:var(--surface2);color:var(--fg);cursor:pointer;min-height:42px}
+.termin button:focus-visible,.btnrow button:focus-visible{outline:2px solid var(--hw);outline-offset:1px}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="kicker">STM32 Nucleo-F103RB · Projects · 템플릿 예제설명 · <a href="../README.md">↑ Projects</a></div>
+  <h1>UART 명령줄 셸: 링 버퍼 두 개와 명령 표</h1>
+  <p class="lead">장치를 만들면 "지금 값이 얼마인가", "주기를 바꿔 보자"를 매번 다시 빌드하지 않고 PC에서 묻고 바꾸고 싶어진다. 이 템플릿은 01 뼈대에 UART 셸을 얹는다. 수신과 송신을 모두 인터럽트 + 링 버퍼로 바꿔 printf가 CPU를 붙잡지 않게 하고, 명령 표와 변수 표에 한 줄씩 더해 기능을 늘린다.</p>
+  <nav class="toc" aria-label="목차">
+    <a href="#why">1. 왜 셸인가</a><a href="#arch">2. 구조</a><a href="#rx">3. 수신 경로</a><a href="#tx">4. 송신 경로</a><a href="#sim">5. 송신 링 시뮬레이터</a><a href="#parse">6. 줄 편집과 파서</a><a href="#isr">7. ISR과 콜백</a><a href="#code">8. 코드 읽기</a><a href="#ext">9. 확장 방법</a><a href="#lab">10. 실험</a><a href="#trouble">11. 트러블슈팅</a><a href="#quiz">12. 확인 문제</a>
+  </nav>
+</header>
+
+<section id="why">
+  <h2>1. 왜 셸(shell)인가, 그리고 01의 무엇을 바꿔야 하나</h2>
+  <p>셸은 "한 줄 명령 → 실행 → 결과 출력"을 반복하는 작은 해석기이다. 계측 장치라면 샘플링 주파수, 이득, 출력 형식 같은 설정을 실행 중에 바꾸고, 내부 카운터를 들여다보는 데 쓴다. 06·07·09 템플릿은 모두 이 셸로 설정을 바꾼다.</p>
+  <p>01 그대로는 셸을 얹기 어렵다. 이유는 두 가지이다.</p>
+  <div class="tablewrap"><table>
+    <tr><th>문제</th><th>01에서</th><th>02의 해결</th></tr>
+    <tr><td>출력이 CPU를 붙잡는다</td><td>printf가 폴링 송신이라 글자당 약 87 us. <code>help</code> 출력(약 260 B)이면 약 23 ms 동안 다른 작업이 멈춘다</td><td>송신 링(1 KB)에 넣고 즉시 반환. 전송은 TXE/TC 인터럽트가 한다</td></tr>
+    <tr><td>입력을 놓친다</td><td>수신이 없다. 폴링으로 받으면 다른 작업이 실행되는 동안 들어온 글자를 잃는다(USART 수신 레지스터는 1바이트)</td><td>RXNE 인터럽트가 수신 링(256 B)에 넣는다. cli 작업이 나중에 꺼낸다</td></tr>
+  </table></div>
+</section>
+
+<section id="arch">
+  <h2>2. 구조: 두 개의 링과 두 문맥</h2>
+  <div class="diag"><svg class="dg" viewBox="0 0 760 330" role="img" aria-label="USART2 ISR이 수신 링에 넣고 송신 링에서 빼며, main 루프의 cli 작업이 수신 링에서 꺼내 명령을 실행하고 printf로 송신 링에 넣는 구조">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
+    <rect class="bx hw" x="20" y="40" width="140" height="250" rx="10"/>
+    <text class="t" x="90" y="64" text-anchor="middle">USART2</text>
+    <text class="s" x="90" y="82" text-anchor="middle">PA3 RX · PA2 TX</text>
+    <text class="s" x="90" y="130" text-anchor="middle">RXNE ▶</text>
+    <text class="s" x="90" y="230" text-anchor="middle">◀ TXE / TC</text>
+    <rect class="bx b" x="200" y="40" width="170" height="250" rx="10"/>
+    <text class="t" x="285" y="64" text-anchor="middle">ISR 문맥</text>
+    <text class="s" x="285" y="82" text-anchor="middle">USART2_IRQHandler</text>
+    <rect class="bx" x="214" y="104" width="142" height="48" rx="6"/>
+    <text class="t" x="285" y="124" text-anchor="middle">RxCpltCallback</text>
+    <text class="s" x="285" y="141" text-anchor="middle">링에 넣고 재무장</text>
+    <rect class="bx" x="214" y="204" width="142" height="48" rx="6"/>
+    <text class="t" x="285" y="224" text-anchor="middle">TxCpltCallback</text>
+    <text class="s" x="285" y="241" text-anchor="middle">꼬리 전진, 다음 구간</text>
+    <rect class="bx" x="410" y="100" width="110" height="56" rx="6"/>
+    <text class="t" x="465" y="124" text-anchor="middle">수신 링</text>
+    <text class="s" x="465" y="142" text-anchor="middle">256 B</text>
+    <rect class="bx" x="410" y="200" width="110" height="56" rx="6"/>
+    <text class="t" x="465" y="224" text-anchor="middle">송신 링</text>
+    <text class="s" x="465" y="242" text-anchor="middle">1024 B</text>
+    <rect class="bx a" x="560" y="40" width="180" height="250" rx="10"/>
+    <text class="t" x="650" y="64" text-anchor="middle">main 루프 (스레드)</text>
+    <rect class="bx" x="574" y="100" width="152" height="56" rx="6"/>
+    <text class="t" x="650" y="122" text-anchor="middle">cli_poll (5 ms)</text>
+    <text class="s" x="650" y="140" text-anchor="middle">줄 편집 → 명령 실행</text>
+    <rect class="bx" x="574" y="200" width="152" height="56" rx="6"/>
+    <text class="t" x="650" y="222" text-anchor="middle">printf / cli_putc</text>
+    <text class="s" x="650" y="240" text-anchor="middle">넣고 바로 반환</text>
+    <path class="wh" d="M160,128 H212" marker-end="url(#ar)"/>
+    <path class="w" d="M356,128 H408" marker-end="url(#ar)"/>
+    <path class="w" d="M520,128 H572" marker-end="url(#ar)"/>
+    <path class="w" d="M650,156 V198" marker-end="url(#ar)"/>
+    <path class="w" d="M574,228 H522" marker-end="url(#ar)"/>
+    <path class="w" d="M410,228 H358" marker-end="url(#ar)"/>
+    <path class="wh" d="M214,228 H162" marker-end="url(#ar)"/>
+    <text class="s" x="465" y="300" text-anchor="middle">머리는 넣는 쪽만, 꼬리는 빼는 쪽만 쓴다</text>
+  </svg></div>
+  <p>ISR 문맥(주황)은 링에 넣고 빼는 일만 한다. 명령 해석과 실행, 출력 서식은 모두 main 루프(파랑)의 cli 작업이 한다. 두 문맥 사이에는 링 두 개만 있다.</p>
+</section>
+
+<section id="rx">
+  <h2>3. 수신 경로: 1바이트 인터럽트에서 한 줄까지</h2>
+  <ol class="flow">
+    <li class="hw"><div class="n">1</div><div class="tx"><b>USART2가 한 글자를 받는다</b><span>시프트 레지스터에 10비트(시작 + 8 + 정지)가 다 들어오면 데이터 레지스터로 옮기고 <code>SR.RXNE</code>를 세운다. <code>CR1.RXNEIE</code>가 켜져 있으므로 NVIC에 USART2 인터럽트(38번)를 요청한다.</span></div></li>
+    <li class="isr"><div class="n">2</div><div class="tx"><b>ISR → HAL → 콜백</b><span><code>USART2_IRQHandler</code> → <code>HAL_UART_IRQHandler</code>가 DR을 읽어 <code>s_rx_byte</code>에 담는다(읽으면 RXNE가 지워진다). 요청한 1바이트가 찼으므로 <code>HAL_UART_RxCpltCallback</code>을 부른다.</span></div></li>
+    <li class="isr"><div class="n">3</div><div class="tx"><b>콜백이 링에 넣고 다시 건다</b><span>머리 위치에 쓰고 머리를 한 칸 옮긴다. 가득 찼으면 버리고 <code>rx_drop</code>을 센다. 끝으로 <code>HAL_UART_Receive_IT(1)</code>로 다음 바이트를 다시 요청한다.</span></div></li>
+    <li class="cb"><div class="n">4</div><div class="tx"><b>cli 작업이 꺼낸다</b><span>5 ms마다 꼬리에서 최대 64글자를 꺼내 줄 버퍼에 쌓고 에코한다. Enter에서 명령을 실행한다.</span></div></li>
+  </ol>
+  <p>수신 링의 크기는 "main 루프가 가장 오래 꺼내지 못하는 시간" 동안 들어올 양보다 커야 한다. 115200 bps는 초당 11520 B, 1 ms에 약 11.5 B이다.</p>
+  <div class="sim">
+    <div class="ctl">
+      <label>보레이트<select id="rbaud"><option>9600</option><option>57600</option><option selected>115200</option><option>230400</option><option>460800</option></select></label>
+      <label>루프를 붙잡는 가장 긴 시간 <b id="rblk_v">20</b> ms<input type="range" id="rblk" min="1" max="100" step="1" value="20"></label>
+      <label>수신 링 크기<select id="rsz"><option>64</option><option>128</option><option selected>256</option><option>512</option><option>1024</option></select></label>
+    </div>
+    <div class="regs" id="rstats"></div>
+    <div class="calc" id="rcalc" aria-live="polite"></div>
+  </div>
+</section>
+
+<section id="tx">
+  <h2>4. 송신 경로: 링에서 구간을 잘라 보내는 연쇄</h2>
+  <p>송신 쪽은 생산자가 main(printf)이고 소비자가 하드웨어이다. <code>cli_putc()</code>는 링 머리에 한 글자를 쓰고 바로 돌아온다. 실제 전송은 다음 연쇄로 이어진다.</p>
+  <ol class="flow">
+    <li class="cb"><div class="n">1</div><div class="tx"><b>tx_kick(): 쉬고 있으면 시작</b><span>송신 중이 아니고 링이 비어 있지 않으면, 꼬리부터 머리까지(링이 감겼으면 버퍼 끝까지)의 연속 구간을 <code>HAL_UART_Transmit_IT(ptr, n)</code>에 넘긴다. HAL은 <code>CR1.TXEIE</code>를 켠다.</span></div></li>
+    <li class="isr"><div class="n">2</div><div class="tx"><b>TXE 인터럽트마다 1바이트</b><span>DR이 비면(<code>SR.TXE</code>) HAL이 다음 바이트를 DR에 쓴다. 마지막 바이트를 쓰면 TXEIE를 끄고 <code>TCIE</code>를 켠다.</span></div></li>
+    <li class="isr"><div class="n">3</div><div class="tx"><b>TC → TxCpltCallback</b><span>마지막 바이트가 선로로 다 나가면(<code>SR.TC</code>) HAL이 <code>gState = READY</code>로 바꾼 뒤 콜백을 부른다. 콜백은 꼬리를 n만큼 옮기고 <code>tx_kick()</code>을 다시 부른다. 그 사이 쌓인 글자가 있으면 다음 구간이 바로 시작된다.</span></div></li>
+  </ol>
+  <div class="box"><div class="label">근거: HAL 소스</div><p>3단계에서 콜백 안에서 다음 전송을 시작할 수 있는 것은, 이 프로젝트가 빌드되는 STM32Cube F1 HAL(PlatformIO <code>framework-stm32cubef1</code> 1.8.6)의 <code>UART_EndTransmit_IT()</code>가 <code>gState</code>를 READY로 되돌린 <b>뒤</b> 콜백을 부르기 때문이다. 순서가 반대라면 <code>HAL_UART_Transmit_IT()</code>가 <code>HAL_BUSY</code>를 돌려주고 출력이 소리 없이 멈춘다. 다른 HAL 버전으로 옮길 때는 이 순서를 다시 확인한다.</p></div>
+  <h3>잠금은 어디에 필요한가</h3>
+  <ul>
+    <li><b>머리와 꼬리</b>: 송신 링의 머리는 main만, 꼬리는 TxCplt 콜백만 쓴다. 한 변수를 두 문맥이 동시에 쓰는 일이 없으므로 잠금이 필요 없다. 32비트 정렬 변수의 읽기·쓰기는 Cortex-M3에서 한 명령으로 끝난다.</li>
+    <li><b>"송신 중인가 확인 → 시작"</b>: 이 두 단계는 main(<code>cli_putc</code>, <code>cli_flush</code>)과 ISR(TxCplt) 양쪽이 한다. 확인과 시작 사이에 다른 쪽이 끼어들면 같은 구간을 두 번 보내거나 아무도 시작하지 않을 수 있다. 지금 규칙(ISR에서 printf 금지)으로는 이런 끼어듦이 생길 경로가 거의 없지만, <code>tx_kick()</code>은 PRIMASK로 이 두 단계를 묶어 경로가 생겨도 안전하게 했다. 막는 시간은 수 us 이하이다.</li>
+  </ul>
+  <h3>링이 가득 차면</h3>
+  <div class="tablewrap"><table>
+    <tr><th>부른 곳</th><th>동작</th><th>이유</th></tr>
+    <tr><td>스레드 모드, 인터럽트 허용</td><td>빈자리가 날 때까지 기다린다. <code>tx_wait</code> 1 증가</td><td>TC 인터럽트가 꼬리를 옮겨 주므로 언젠가 빈다. 최악 1023 B × 86.8 us ≈ 89 ms로 IWDG 최단 0.67 s보다 짧다. 버리면 <code>help</code>가 잘려 고장처럼 보인다</td></tr>
+    <tr><td>ISR 안, 또는 PRIMASK = 1</td><td>버리고 <code>tx_drop</code> 1 증가</td><td>자기보다 우선순위가 낮거나 같은 USART2 인터럽트가 실행될 수 없어 영원히 비지 않는다</td></tr>
+  </table></div>
+</section>
+
+<section id="sim">
+  <h2>5. 직접 만져 보기: 송신 링의 사용량</h2>
+  <p>어떤 작업이 일정 간격으로 printf를 몰아서(버스트) 한다고 하자. 링은 보레이트로 정해진 속도로만 빠진다. 버스트가 링보다 크거나, 평균 출력량이 선로 용량을 넘으면 main이 기다리게 된다. 처음 500 ms의 링 사용량을 그린다. 빨간 구간은 main이 빈자리를 기다리며 멈춘 시간이다.</p>
+  <div class="sim">
+    <div class="ctl">
+      <label>버스트 크기 <b id="sb_v">260</b> B<input type="range" id="sb" min="10" max="3000" step="10" value="260"></label>
+      <label>버스트 간격 <b id="si_v">100</b> ms<input type="range" id="si" min="5" max="500" step="5" value="100"></label>
+      <label>송신 링 크기<select id="ssz"><option>256</option><option>512</option><option selected>1024</option><option>2048</option></select></label>
+      <label>보레이트<select id="sbaud"><option>9600</option><option>57600</option><option selected>115200</option><option>230400</option></select></label>
+    </div>
+    <div class="wave"><svg id="ringsvg" viewBox="0 0 760 170" role="img" aria-label="송신 링 사용량의 시간 변화"></svg></div>
+    <div class="regs" id="sstats"></div>
+    <div class="calc" id="scalc" aria-live="polite"></div>
+  </div>
+  <p>기본값은 <code>help</code> 출력(약 260 B)을 100 ms마다 하는 경우이다. 260 B는 약 23 ms에 빠지므로 링은 금방 빈다. 버스트를 1100 B로 키워 링(1024 B)을 넘기면 main이 기다리기 시작한다. 간격을 줄여 평균 출력량이 선로 용량(115200 bps에서 11.5 B/ms)을 넘기면 링 크기와 상관없이 계속 기다린다. 링은 순간적인 몰림을 흡수할 뿐, 평균 대역폭을 늘려 주지 않는다.</p>
+</section>
+
+<section id="parse">
+  <h2>6. 줄 편집과 파서: 글자에서 argv까지</h2>
+  <p>cli 작업은 글자 하나마다 작은 상태기계를 돈다.</p>
+  <div class="tablewrap"><table>
+    <tr><th>받은 글자</th><th>처리</th></tr>
+    <tr><td>출력 가능 문자(0x20~0x7E)</td><td>줄 버퍼에 넣고 에코. 79글자를 넘으면 벨(0x07)</td></tr>
+    <tr><td>Backspace(0x08), DEL(0x7F)</td><td>한 글자 빼고 <code>"\b \b"</code>(왼쪽, 공백, 왼쪽)로 화면에서 지운다</td></tr>
+    <tr><td>CR(0x0D), LF(0x0A)</td><td>줄 완성 → 실행 → 프롬프트. CR 바로 뒤 LF는 무시해 CR+LF를 보내는 터미널에서도 한 번만 실행</td></tr>
+    <tr><td>Ctrl-C(0x03)</td><td>줄을 버린다</td></tr>
+    <tr><td>ESC(0x1B) [ … 최종 문자</td><td>화살표 키 같은 제어 시퀀스. 줄에 넣지 않고 끝까지 버린다</td></tr>
+  </table></div>
+  <p>줄이 완성되면 공백으로 잘라 <code>argv[]</code>를 만들고, <code>argv[0]</code>을 내장 명령(help/get/set)과 명령 표에서 찾는다. <code>set</code>은 숫자를 <code>strtoul(s, &amp;end, 0)</code>으로 읽는다. 기수 0은 C 상수 규칙을 따라 <code>0x</code>로 시작하면 16진, <b>0으로 시작하면 8진</b>, 나머지는 10진이다. 아래에서 펌웨어와 같은 규칙으로 명령을 실행해 볼 수 있다.</p>
+  <div class="sim">
+    <div class="termin">
+      <input id="cmdin" type="text" autocomplete="off" spellcheck="false" aria-label="명령 입력" placeholder="예: set blink 100">
+      <button id="cmdrun" type="button">Enter</button>
+    </div>
+    <div class="btnrow">
+      <button type="button" data-cmd="help">help</button><button type="button" data-cmd="get">get</button><button type="button" data-cmd="set blink 100">set blink 100</button><button type="button" data-cmd="set blink 010">set blink 010</button><button type="button" data-cmd="set report 0x3C">set report 0x3C</button><button type="button" data-cmd="set verbose -1">set verbose -1</button>
+    </div>
+    <div class="term" id="term" aria-live="polite"></div>
+    <div class="calc" id="argvbox"></div>
+  </div>
+</section>
+
+<section id="isr">
+  <h2>7. ISR과 콜백</h2>
+  <div class="tablewrap"><table>
+    <tr><th>구분</th><th>함수</th><th>위치</th><th>하는 일</th></tr>
+    <tr><td>ISR</td><td class="m">SysTick_Handler</td><td class="m">stm32f1xx_it.c</td><td>1 ms 시간 기준</td></tr>
+    <tr><td>ISR</td><td class="m">USART2_IRQHandler</td><td class="m">stm32f1xx_it.c</td><td><code>HAL_UART_IRQHandler()</code>가 SR을 보고 RXNE·TXE·TC·오류로 갈라진다</td></tr>
+    <tr><td>HAL 콜백</td><td class="m">HAL_UART_RxCpltCallback</td><td class="m">app_cli.c</td><td>수신 링에 넣고 1바이트 수신 재무장</td></tr>
+    <tr><td>HAL 콜백</td><td class="m">HAL_UART_TxCpltCallback</td><td class="m">app_cli.c</td><td>꼬리 전진, 다음 구간 시작</td></tr>
+    <tr><td>HAL 콜백</td><td class="m">HAL_UART_ErrorCallback</td><td class="m">app_cli.c</td><td>오류 수를 세고, 오버런(ORE)으로 수신이 중단됐으면 다시 건다</td></tr>
+    <tr><td>main 루프</td><td class="m">cli_poll, cmd_*, task_*</td><td class="m">app_cli.c, main.c</td><td>줄 편집, 명령 실행, 출력 서식</td></tr>
+  </table></div>
+  <p>오류 콜백의 처리가 오류 종류마다 다른 이유: HAL은 오버런(ORE, 앞 글자를 읽기 전에 다음 글자가 들어옴)을 "막는 오류"로 보고 수신을 중단한다(<code>RxState = READY</code>). 프레이밍(FE)·잡음(NE)·패리티(PE) 오류는 바이트를 받은 뒤 오류만 알리므로 수신은 이미 다시 걸려 있다. 그래서 콜백은 <code>RxState</code>가 READY일 때만 다시 건다.</p>
+</section>
+
+<section id="code">
+  <h2>8. 코드 읽기</h2>
+  <div class="file">Core/Src/app_cli.c — tx_kick()</div>
+  <div class="codepair">
+<pre><code>uint32_t pm = __get_PRIMASK();
+__disable_irq();
+<span class="kw">if</span> (!s_tx_busy &amp;&amp; s_tx_head != s_tx_tail) {
+  uint32_t t = s_tx_tail, h = s_tx_head;
+  uint32_t n = (h &gt; t) ? (h - t)
+                       : (CLI_TX_SIZE - t);
+  s_tx_inflight = n;
+  s_tx_busy = 1;
+  <span class="kw">if</span> (HAL_UART_Transmit_IT(s_huart,
+        &amp;s_tx[t], n) != HAL_OK)
+    s_tx_busy = 0;
+}
+__set_PRIMASK(pm);</code></pre>
+    <ol><li>PRIMASK를 저장했다가 되돌리므로 ISR(이미 막힌 상태)에서 불려도 안전하다.</li><li><code>h &gt; t</code>면 꼬리~머리가 한 덩어리이다. 아니면 링이 감긴 것이라 버퍼 끝까지만 보낸다. 나머지 앞부분은 이 구간이 끝난 뒤 다음 kick이 보낸다.</li><li><code>s_tx_inflight</code>를 기억해야 콜백이 꼬리를 정확히 옮긴다.</li></ol>
+  </div>
+  <div class="file">Core/Src/app_cli.c — cli_putc()</div>
+  <div class="codepair">
+<pre><code>uint32_t next = (s_tx_head + 1) &amp; TX_MASK;
+<span class="kw">if</span> (next == s_tx_tail) {          <span class="cm">/* 가득 */</span>
+  <span class="kw">if</span> (__get_IPSR() || __get_PRIMASK()) {
+    s_st.tx_drop++; <span class="kw">return</span>;
+  }
+  s_st.tx_wait++;
+  tx_kick();
+  <span class="kw">while</span> (next == s_tx_tail) { }
+}
+s_tx[s_tx_head] = c;
+s_tx_head = next;
+<span class="kw">if</span> (!s_tx_busy) tx_kick();</code></pre>
+    <ol><li><code>IPSR</code>는 지금 실행 중인 예외 번호이다. 0이 아니면 ISR 안이다.</li><li>기다리는 동안 TC 인터럽트가 꼬리를 옮긴다. <code>s_tx_tail</code>이 <code>volatile</code>이라 컴파일러가 루프를 없애지 않는다.</li><li>머리를 먼저 옮기고 나서 busy를 본다. 그 사이 TxCplt가 끝났다면 그 콜백의 kick이 새 머리를 이미 보았다.</li></ol>
+  </div>
+  <div class="file">Core/Src/main.c — 명령 표와 변수 표</div>
+  <div class="codepair">
+<pre><code><span class="kw">static const</span> cli_var_t s_vars[] = {
+  { <span class="hl">"blink"</span>,  &amp;s_blink_ms, 50, 5000,
+    on_blink,  "LED toggle period [ms]" },
+  { <span class="hl">"report"</span>, &amp;s_report_s,  0, 3600,
+    on_report, "auto report period [s]" },
+  ...
+};
+<span class="kw">static void</span> on_blink(<span class="kw">void</span>) {
+  s_led_manual = 0;
+  sched_set_period(sched_find(<span class="hl">"led"</span>),
+                   s_blink_ms);
+}</code></pre>
+    <ol><li>변수 하나 = 한 줄이다. <code>get</code>·<code>set</code>·범위 검사는 app_cli.c가 공통으로 한다.</li><li>값이 바뀐 뒤 할 일은 <code>changed</code> 함수에 둔다. 여기서는 led 작업의 주기를 바꾼다.</li><li><code>sched_set_period()</code>는 다음 실행 시각을 "지금 + 새 주기"로 다시 잡는다. 안 그러면 500 → 50 ms로 줄여도 옛 시각(최대 500 ms 뒤)까지 기다린다.</li></ol>
+  </div>
+  <div class="file">Core/Src/main.c — cmd_reset()</div>
+  <div class="codepair">
+<pre><code>printf(<span class="hl">"resetting...\n"</span>);
+cli_flush();
+NVIC_SystemReset();</code></pre>
+    <ol><li>printf는 링에 넣기만 하므로 바로 리셋하면 메시지가 나가지 않는다.</li><li><code>cli_flush()</code>는 링이 비고 마지막 구간의 TC까지 끝날 때까지 기다린다. 05_UART_CLI_c의 <code>HAL_Delay(20)</code>은 20 ms(약 230 B) 분량만 보장하므로 링에 다른 출력이 남아 있으면 모자란다.</li></ol>
+  </div>
+</section>
+
+<section id="ext">
+  <h2>9. 이 템플릿을 확장하는 법</h2>
+  <ol>
+    <li><b>명령 추가</b>: <code>static void cmd_xxx(int argc, char **argv)</code>를 쓰고 <code>s_cmds[]</code>에 <code>{"xxx", cmd_xxx, "도움말"}</code> 한 줄을 넣는다. 인자는 <code>argv[1]</code>부터이다.</li>
+    <li><b>설정값 추가</b>: <code>uint32_t</code> 변수를 만들고 <code>s_vars[]</code>에 이름·범위·변경 함수를 넣는다. 저장(전원을 꺼도 유지)이 필요하면 Flash에 쓰는 <code>save</code> 명령을 더한다(<code>Examples/10_Flash_CRC</code>).</li>
+    <li><b>출력이 긴 명령</b>: 한 번에 1 KB를 넘게 찍으면 기다림이 생긴다. <code>task_report</code>처럼 상태 변수를 두고 여러 호출로 나눈다.</li>
+    <li><b>고속 수신</b>: 바이트마다 인터럽트가 부담이면 DMA + IDLE 라인 검출로 바꾼다(<code>Examples/02_USART/04_USART_DMA_IdleLine</code>).</li>
+  </ol>
+  <div class="tablewrap"><table>
+    <tr><th>하고 싶은 일</th><th>다음 템플릿</th></tr>
+    <tr><td>정확한 주기로 아날로그 신호를 기록하고 싶다</td><td>03_ADC_DMA_Logger</td></tr>
+    <tr><td>버튼·타이머로 동작 모드를 바꾸는 장치</td><td>04_FSM_Controller_c</td></tr>
+    <tr><td>셸로 자극 주파수·듀티를 바꾸는 장치</td><td>07_PWM_Stimulator_c</td></tr>
+  </table></div>
+</section>
+
+<section id="lab">
+  <h2>10. 실험</h2>
+  <h3>실험 A. 기본 명령</h3>
+  <p>터미널(115200 8N1)에서 <code>help</code>, <code>get</code>, <code>uptime</code>을 입력한다. Backspace와 Ctrl-C, 화살표 키를 눌러 보고 줄 버퍼가 어떻게 되는지 본다.</p>
+  <h3>실험 B. 실행 중 설정 변경</h3>
+  <p><code>set blink 100</code>으로 LD2가 빨라지는지, <code>set blink 9</code>가 범위 오류로 거절되는지 본다. <code>set report 5</code>로 5 s마다 통계가 나오는지, <code>set report 0</code>으로 멈추는지 확인한다.</p>
+  <h3>실험 C. 01과 실행 시간 비교</h3>
+  <p><code>stat</code>을 입력해 <code>report</code> 줄의 <code>max[us]</code>를 본다. 01에서는 약 4200 us(한 줄 폴링 송신)였다. 02에서는 서식 처리 시간만 남아 수십 us 수준이 될 것으로 추정한다. 실제 값을 기록한다. <code>cli</code> 작업의 <code>max[us]</code>도 <code>help</code> 직후에 본다.</p>
+  <h3>실험 D. 수신 링 넘치게 하기</h3>
+  <p><code>task_led()</code>에 <code>HAL_Delay(40);</code>을 넣고, 터미널 프로그램의 파일 보내기로 긴 텍스트(1 KB 이상)를 보낸다. <code>stat</code>의 <code>rx drop</code>이 느는 것을 확인하고 3절 계산기의 예측과 비교한다. 원래대로 되돌린다.</p>
+  <h3>실험 E. 명령 추가</h3>
+  <p>LD2를 N번 깜빡이는 <code>flash &lt;n&gt;</code> 명령을 만든다. 핸들러 안에서 <code>HAL_Delay()</code>로 깜빡이지 말고, 횟수를 변수에 넣고 led 작업이 처리하게 한다.</p>
+</section>
+
+<section id="trouble">
+  <h2>11. 트러블슈팅</h2>
+  <div class="tablewrap"><table>
+    <tr><th>증상</th><th>원인과 조치</th></tr>
+    <tr><td>입력해도 반응이 없다</td><td><code>.ioc</code>와 <code>stm32f1xx_hal_msp.c</code>에 USART2 인터럽트가 켜졌는지(<code>HAL_NVIC_EnableIRQ(USART2_IRQn)</code>), <code>stm32f1xx_it.c</code>에 <code>USART2_IRQHandler</code>가 있는지 본다. CubeMX에서 NVIC 체크를 빼고 Generate 하면 둘 다 사라진다</td></tr>
+    <tr><td>프롬프트 <code>&gt; </code>가 안 나오고 다음 줄에서야 나온다</td><td><code>setvbuf(stdout, NULL, _IONBF, 0)</code>이 첫 printf보다 먼저 불렸는지 본다</td></tr>
+    <tr><td>Enter를 누르면 명령이 두 번 실행된다</td><td>터미널이 CR+LF를 보내는데 CR 다음 LF 무시가 빠졌다. 이 템플릿은 처리한다. 고쳤다면 <code>s_last</code> 처리를 확인한다</td></tr>
+    <tr><td>출력이 중간에 멈춘다</td><td>콜백 안에서 다음 전송이 시작되지 않는다. HAL 버전을 바꿨다면 <code>UART_EndTransmit_IT()</code>에서 gState를 READY로 바꾸는 줄이 콜백 호출보다 앞에 있는지 본다(4절)</td></tr>
+    <tr><td><code>tx drop</code>이 0이 아니다</td><td>ISR(다른 콜백) 안에서 printf를 불렀다. ISR에서는 플래그만 세우고 출력은 작업에서 한다</td></tr>
+    <tr><td>멈춤(HardFault 등) 직전 메시지가 안 보인다</td><td><code>Error_Handler()</code>는 인터럽트를 끄므로 링에 남은 글자가 나가지 못한다. 진단 출력이 필요하면 그 안에서 폴링 송신(<code>HAL_UART_Transmit</code>)을 쓴다</td></tr>
+    <tr><td>입력 줄 중간에 report가 끼어든다</td><td>정상이다. 자동 보고는 입력과 무관하게 찍힌다. 거슬리면 <code>set report 0</code>으로 끄고 <code>stat</code>으로 본다</td></tr>
+  </table></div>
+</section>
+
+<section id="quiz">
+  <h2>12. 확인 문제</h2>
+  <details><summary>Q1. 크기 256인 링 버퍼에 최대 255바이트만 담는 이유는?</summary><div class="ans"><p>머리와 꼬리 두 값만으로 상태를 판단하기 때문이다. 256바이트를 다 채우면 머리가 한 바퀴 돌아 꼬리와 같아지는데, 이는 "비었음"(head == tail)과 구별되지 않는다. 한 칸을 비워 두면 head == tail은 비었음, (head + 1) &amp; mask == tail은 가득 참으로 나뉜다. 개수 변수를 따로 두면 256바이트를 다 쓸 수 있지만, 그 변수를 main과 ISR이 함께 쓰게 되어 잠금이 필요해진다.</p></div></details>
+  <details><summary>Q2. <code>help</code> 출력이 260 B일 때, 01 방식(폴링 printf)과 02 방식에서 cli 작업의 실행 시간은 대략 얼마인가?</summary><div class="ans"><p>01: 260 × 86.8 us ≈ 22.6 ms. 10 ms 주기인 button 작업이 적어도 한 주기를 놓친다.</p><p>02: 링에 260 B를 넣는 시간과 printf 서식 처리 시간만 든다. 수십~수백 us 수준으로 추정한다(실보드 확인 못함, 실험 C로 잰다). 전송 자체는 그 뒤 약 22.6 ms 동안 인터럽트가 조금씩 처리한다. 글자당 인터럽트 한 번이라 CPU 부담은 작다.</p></div></details>
+  <details><summary>Q3. 수신 링 256 B, 어떤 작업이 30 ms 동안 루프를 붙잡는 사이 PC가 115200 bps로 쉬지 않고 보낸다. 몇 바이트를 잃나?</summary><div class="ans"><p>30 ms 동안 11.52 B/ms × 30 ≈ 346 B가 들어온다. 링에는 255 B까지만 담기므로 약 91 B를 잃고 <code>rx_drop</code>이 그만큼 는다. 고치는 방법은 셋이다. 작업을 쪼개 붙잡는 시간을 22 ms 아래로 줄이거나, 링을 512 B로 키우거나, DMA + IDLE 라인 수신으로 바꿔 수신을 CPU와 떼어 놓는다.</p></div></details>
+  <details><summary>Q4. <code>set blink 010</code>을 입력하면 어떻게 되나?</summary><div class="ans"><p><code>strtoul(…, 0)</code>은 0으로 시작하는 문자열을 8진수로 읽는다. "010"은 8이 되어 범위(50~5000)를 벗어나므로 <code>error: blink must be 50..5000</code>이 나온다. 사람이 10을 뜻했다면 놀랄 일이다. 10진만 받고 싶으면 기수를 10으로 고정하고, 16진이 필요하면 <code>0x</code> 접두어를 직접 검사한다. 6절 입력 상자에서 확인할 수 있다.</p></div></details>
+  <details><summary>Q5. 버튼 EXTI 콜백(ISR 문맥) 안에서 printf를 부르면 무엇이 잘못되나?</summary><div class="ans"><p>송신 링의 머리를 main과 ISR 두 생산자가 쓰게 된다. main이 <code>s_tx[head]</code>에 쓰고 head를 옮기기 직전에 ISR이 끼어들어 같은 칸에 쓰고 head를 옮기면, 글자 하나가 덮이거나 순서가 섞인다. 또 링이 가득 차 있으면 ISR에서는 기다릴 수 없어 그대로 버린다(<code>tx_drop</code>). ISR에서는 플래그나 값만 남기고, 출력은 작업에서 한다.</p></div></details>
+  <details><summary>Q6. <code>cmd_reset()</code>에서 <code>cli_flush()</code>를 빼면 무엇이 보이나?</summary><div class="ans"><p>printf는 링에 넣고 바로 돌아오므로, 다음 줄의 <code>NVIC_SystemReset()</code>이 즉시 리셋한다. 그 순간 선로로 나간 것은 첫 글자 한두 개뿐이라 "resetting..."이 거의 보이지 않는다. 링에 앞선 출력이 남아 있었다면 그것도 잃는다.</p></div></details>
+</section>
+
+<section>
+  <h2>정리</h2>
+  <div class="box ok">
+    <ol>
+      <li><b>ISR은 링에 넣고 빼기만 한다.</b> 해석·실행·서식은 main의 작업이 한다. 두 문맥 사이에는 링 두 개만 있다.</li>
+      <li><b>링은 생산자 하나, 소비자 하나.</b> 머리는 넣는 쪽만, 꼬리는 빼는 쪽만 쓰면 잠금이 필요 없다. 한 칸을 비워 두어 비었음(head = tail)과 가득 참((head + 1) &amp; mask = tail)을 구분한다. 256 B 링 = 255 B 저장.</li>
+      <li><b>링은 몰림을 흡수할 뿐 대역폭을 늘리지 않는다.</b> 115200 bps = 11.52 B/ms. 평균 출력량이 이보다 크면 링 크기와 상관없이 기다린다. 1 KB 링이 가득 찼다가 비는 데 약 89 ms.</li>
+      <li><b>수신 링 크기 ≥ 들어오는 속도 × 루프를 붙잡는 가장 긴 시간.</b> 115200 bps에서 256 B는 약 22 ms 분량이다. 30 ms 붙잡으면 약 91 B를 잃는다.</li>
+      <li><b>기능은 표에 한 줄씩.</b> 명령은 <code>s_cmds[]</code>, 설정값은 <code>s_vars[]</code>(범위·변경 함수 포함), 주기 작업은 <code>s_tasks[]</code>. 주기를 바꿀 때는 다음 실행 시각도 다시 잡는다.</li>
+    </ol>
+  </div>
+  <p>한 걸음 더: 송신 연쇄는 HAL 콜백 순서에 기대고 있다(4절). 레지스터 수준에서 TXEIE를 직접 켜고 끄는 구현은 <code>Examples/02_USART/03_USART_RingBuffer</code>와 비교해 본다. 바이트마다 인터럽트 대신 DMA로 보내는 방법은 <code>Examples/02_USART/04_USART_DMA_IdleLine</code>에 있다.</p>
+</section>
+
+<footer>
+  <p>Projects/02_UART_CLI_Shell · 계층 HAL · 근거: RM0008(USART SR·CR1, NVIC), PM0056(PRIMASK, IPSR), STM32Cube F1 HAL 1.8.6 소스(<code>stm32f1xx_hal_uart.c</code>). 실보드 확인 못함.</p>
+  <p><a href="README.md">README</a> · <a href="../README.md">Projects 목록</a> · 이전: <a href="../01_Skeleton/Skeleton%20예제설명.html">01_Skeleton</a> · 다음 템플릿: <a href="../03_ADC_DMA_Logger/README.md">03_ADC_DMA_Logger</a></p>
+</footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  function $(id){ return document.getElementById(id); }
+  var NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, txt){ var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (txt != null) e.textContent = txt; return e; }
+  function css(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+  function stat(box, k, v, cls){ var d = document.createElement("div"); d.className = "stat" + (cls ? " " + cls : ""); d.innerHTML = '<div class="k">' + k + '</div><div class="v">' + v + '</div>'; box.appendChild(d); }
+
+  /* ---------- 3. 수신 링 여유 ---------- */
+  function rxCalc(){
+    var baud = +$("rbaud").value, blk = +$("rblk").value, sz = +$("rsz").value;
+    $("rblk_v").textContent = blk;
+    var rate = baud / 10 / 1000;            /* B/ms (10비트 프레임) */
+    var arrive = rate * blk, cap = sz - 1;
+    var lost = Math.max(0, arrive - cap);
+    var need = 1; while (need - 1 < arrive) need *= 2;
+    var b = $("rstats"); b.innerHTML = "";
+    stat(b, "들어오는 속도", rate.toFixed(2) + " B/ms");
+    stat(b, blk + " ms 동안 도착", arrive.toFixed(0) + " B", arrive > cap ? "bad" : "ok");
+    stat(b, "링이 버티는 시간", (cap / rate).toFixed(1) + " ms");
+    stat(b, "잃는 양", lost.toFixed(0) + " B", lost > 0 ? "bad" : "ok");
+    $("rcalc").textContent =
+      "도착량 = (보레이트 / 10) × t = " + baud + " / 10 × " + blk + " ms = " + arrive.toFixed(1) + " B\n" +
+      "링 용량 = 크기 − 1 = " + cap + " B  → " + (arrive > cap ? "넘친다. rx_drop ≈ " + lost.toFixed(0) + " B" : "넘치지 않는다") + "\n" +
+      "필요한 최소 링 크기(2의 거듭제곱) = " + need + " B";
+  }
+  ["rbaud","rsz"].forEach(function(i){ $(i).addEventListener("change", rxCalc); });
+  $("rblk").addEventListener("input", rxCalc);
+
+  /* ---------- 5. 송신 링 시뮬레이터 ---------- */
+  function txSim(){
+    var burst = +$("sb").value, iv = +$("si").value, sz = +$("ssz").value, baud = +$("sbaud").value;
+    $("sb_v").textContent = burst; $("si_v").textContent = iv;
+    var rate = baud / 10 / 1000, cap = sz - 1, dt = 0.05, END = 1000, VIEW = 500;
+    var occ = 0, pend = 0, nextB = 0, t = 0, peak = 0, waitTot = 0, waitRun = 0, waitMax = 0, lateB = 0;
+    var pts = [], blk = [], lastS = -1, lateF = false;
+    while (t < END){
+      if (t >= nextB){ if (pend > 0){ if (!lateF){ lateB++; lateF = true; } } else { pend += burst; nextB += iv; lateF = false; } }
+      var w = Math.min(cap - occ, pend); occ += w; pend -= w;
+      if (pend > 0){ waitTot += dt; waitRun += dt; if (waitRun > waitMax) waitMax = waitRun; }
+      else waitRun = 0;
+      occ = Math.max(0, occ - rate * dt);
+      if (occ > peak) peak = occ;
+      var s = Math.floor(t);
+      if (s !== lastS && t < VIEW){ pts.push([t, occ]); blk.push(pend > 0); lastS = s; }
+      t += dt;
+    }
+    var svg = $("ringsvg"); while (svg.firstChild) svg.removeChild(svg.firstChild);
+    var x0 = 46, x1 = 750, y0 = 140, y1 = 12;
+    var sx = function(ms){ return x0 + (x1 - x0) * ms / VIEW; }, sy = function(b){ return y0 - (y0 - y1) * b / sz; };
+    for (var i = 0; i < blk.length; i++) if (blk[i]) svg.appendChild(el("rect", {x:sx(pts[i][0]), y:y1, width:Math.max(1, sx(1) - sx(0)), height:y0 - y1, fill:css("--bad"), opacity:0.18}));
+    svg.appendChild(el("line", {x1:x0, y1:sy(cap), x2:x1, y2:sy(cap), stroke:css("--bad"), "stroke-dasharray":"4 3", "stroke-width":1}));
+    svg.appendChild(el("text", {x:x1, y:sy(cap) - 4, "text-anchor":"end", "font-size":10, "font-family":"JetBrains Mono,monospace", fill:css("--muted")}, "용량 " + cap + " B"));
+    var d = ""; pts.forEach(function(p, k){ d += (k ? " L" : "M") + sx(p[0]).toFixed(1) + "," + sy(p[1]).toFixed(1); });
+    svg.appendChild(el("path", {d:d, fill:"none", stroke:css("--c0"), "stroke-width":1.8}));
+    svg.appendChild(el("line", {x1:x0, y1:y0, x2:x1, y2:y0, stroke:css("--line")}));
+    for (var g = 0; g <= VIEW; g += 100) svg.appendChild(el("text", {x:sx(g), y:158, "text-anchor":"middle", "font-size":10, "font-family":"JetBrains Mono,monospace", fill:css("--muted")}, g + " ms"));
+    svg.appendChild(el("text", {x:4, y:sy(0) + 3, "font-size":10, "font-family":"JetBrains Mono,monospace", fill:css("--muted")}, "0"));
+    var b = $("sstats"); b.innerHTML = "";
+    var demand = burst / iv;
+    stat(b, "최대 사용량", Math.round(peak) + " / " + cap + " B", peak >= cap - 0.5 ? "bad" : "ok");
+    stat(b, "1 s 중 기다린 시간", waitTot.toFixed(1) + " ms", waitTot > 0 ? "bad" : "ok");
+    stat(b, "가장 긴 한 번의 대기", waitMax.toFixed(1) + " ms", waitMax > 10 ? "bad" : (waitMax > 0 ? "" : "ok"));
+    stat(b, "평균 출력량 / 선로 용량", demand.toFixed(2) + " / " + rate.toFixed(2) + " B/ms", demand > rate ? "bad" : "ok");
+    $("scalc").textContent =
+      "버스트 하나가 빠지는 시간 = " + burst + " B × 10 / " + baud + " = " + (burst * 10 / baud * 1000).toFixed(1) + " ms (간격 " + iv + " ms)\n" +
+      (burst > cap ? "버스트가 링 용량보다 크다 → 매번 " + ((burst - cap) / rate).toFixed(1) + " ms쯤 기다린다\n" : "버스트가 링에 다 들어간다 → 한 번에는 기다리지 않는다\n") +
+      (demand > rate ? "평균 출력량이 선로 용량보다 크다 → 링 크기와 상관없이 계속 기다린다" + (lateB ? " (버스트 " + lateB + "번이 제때 시작하지 못함)" : "") : "평균 출력량이 선로 용량 이하이다 → 링이 몰림을 흡수한다");
+  }
+  ["sb","si"].forEach(function(i){ $(i).addEventListener("input", txSim); });
+  ["ssz","sbaud"].forEach(function(i){ $(i).addEventListener("change", txSim); });
+
+  /* ---------- 6. 파서 데모 (app_cli.c와 같은 규칙) ---------- */
+  var VARS = [
+    {name:"blink",   v:500, min:50, max:5000, help:"LED toggle period [ms]"},
+    {name:"report",  v:0,   min:0,  max:3600, help:"auto report period [s], 0 = off"},
+    {name:"verbose", v:1,   min:0,  max:1,    help:"1 = print button events"}
+  ];
+  var CMDS = [["led","led on|off|blink"],["uptime","time since boot"],["stat","uart counters + task statistics"],["reset","software reset"]];
+  function pad(s, n){ s = String(s); while (s.length < n) s += " "; return s; }
+  function strtoul0(s){   /* C strtoul(s, &end, 0): 반환 [값, 끝까지 읽었나] */
+    var m, i = 0; while (s[i] === " " || s[i] === "\t") i++;
+    var neg = false; if (s[i] === "+" || s[i] === "-"){ neg = s[i] === "-"; i++; }
+    var base = 10, digits;
+    if (/^0[xX][0-9a-fA-F]/.test(s.slice(i))){ base = 16; i += 2; }
+    else if (s[i] === "0") base = 8;
+    var re = base === 16 ? /^[0-9a-fA-F]+/ : base === 8 ? /^[0-7]+/ : /^[0-9]+/;
+    m = s.slice(i).match(re); digits = m ? m[0] : "";
+    var val = digits ? parseInt(digits, base) : 0;
+    if (neg) val = (4294967296 - val) % 4294967296;
+    return [val, i + digits.length === s.length && digits.length > 0, base];
+  }
+  function varLine(v){ return "  " + pad(v.name, 8) + " = " + v.v + "  [" + v.min + ".." + v.max + "]  " + v.help; }
+  var term = $("term"), led = "blink", t0 = Date.now();
+  function out(s, cls){ var sp = document.createElement("span"); if (cls) sp.className = cls; sp.textContent = s; term.appendChild(sp); }
+  out("[boot] 02_UART_CLI_Shell  (브라우저 흉내)\ntype 'help'.\n"); out("> ", "p");
+  function run(line){
+    out(line + "\n");
+    var argv = line.split(/[ \t]+/).filter(function(x){ return x.length; }).slice(0, 8);
+    var bytes = []; for (var i = 0; i < line.length; i++) bytes.push(line.charCodeAt(i).toString(16).toUpperCase().padStart(2, "0")); bytes.push("0D");
+    var info = "PC가 보낸 바이트: " + bytes.join(" ") + "\nargc = " + argv.length + (argv.length ? "\n" + argv.map(function(a, k){ return "argv[" + k + "] = \"" + a + "\""; }).join("\n") : "");
+    var o = "", err = false;
+    if (!argv.length){}
+    else if (argv[0] === "help"){
+      o = "  " + pad("help", 8) + " this list\n  " + pad("get", 8) + " get [name]   show variable(s)\n  " + pad("set", 8) + " set <name> <value>\n";
+      CMDS.forEach(function(c){ o += "  " + pad(c[0], 8) + " " + c[1] + "\n"; });
+      o += "variables:" + VARS.map(function(v){ return " " + v.name; }).join("") + "\n";
+    } else if (argv[0] === "get"){
+      if (argv.length < 2) o = VARS.map(varLine).join("\n") + "\n";
+      else { var g = VARS.filter(function(v){ return v.name === argv[1]; })[0]; if (g) o = varLine(g) + "\n"; else { o = "error: no variable '" + argv[1] + "'\n"; err = true; } }
+    } else if (argv[0] === "set"){
+      if (argv.length < 3){ o = "usage: set <name> <value>\n"; err = true; }
+      else {
+        var v = VARS.filter(function(x){ return x.name === argv[1]; })[0];
+        if (!v){ o = "error: no variable '" + argv[1] + "'\n"; err = true; }
+        else {
+          var r = strtoul0(argv[2]);
+          info += "\nstrtoul(\"" + argv[2] + "\", &end, 0) → 기수 " + r[2] + ", 값 " + r[0] + ", 끝까지 읽음: " + (r[1] ? "예" : "아니오");
+          if (!r[1] || argv[2][0] === "-"){ o = "error: '" + argv[2] + "' is not a number\n"; err = true; }
+          else if (r[0] < v.min || r[0] > v.max){ o = "error: " + v.name + " must be " + v.min + ".." + v.max + "\n"; err = true; }
+          else { v.v = r[0]; if (v.name === "blink") led = "blink"; o = varLine(v) + "\n"; }
+        }
+      }
+    } else if (argv[0] === "led"){
+      if (argv[1] === "on" || argv[1] === "off" || argv[1] === "blink"){ led = argv[1]; o = "ok\n"; } else { o = "usage: led on|off|blink\n"; err = true; }
+    } else if (argv[0] === "uptime"){ var ms = Date.now() - t0; o = Math.floor(ms / 1000) + "." + String(ms % 1000).padStart(3, "0") + " s\n"; }
+    else if (argv[0] === "stat"){ o = "  (실보드에서는 UART 통계 한 줄과 작업 통계 표가 나온다)\n"; }
+    else if (argv[0] === "reset"){ o = "resetting...\n(실보드에서는 송신 링을 비운 뒤 리셋한다)\n"; }
+    else { o = "unknown command '" + argv[0] + "' (type 'help')\n"; err = true; }
+    if (o) out(o, err ? "e" : null);
+    out("> ", "p");
+    term.scrollTop = term.scrollHeight;
+    $("argvbox").textContent = info + "\nLD2 상태: " + led + (led === "blink" ? " (" + VARS[0].v + " ms마다 토글)" : "");
+  }
+  $("cmdin").addEventListener("keydown", function(e){ if (e.key === "Enter"){ run(this.value); this.value = ""; } });
+  $("cmdrun").addEventListener("click", function(){ run($("cmdin").value); $("cmdin").value = ""; $("cmdin").focus(); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-cmd]"), function(b){ b.addEventListener("click", function(){ run(b.getAttribute("data-cmd")); }); });
+  $("argvbox").textContent = "명령을 입력하면 PC가 보내는 바이트, argv 분해, strtoul 결과가 여기에 나온다.";
+
+  function all(){ rxCalc(); txSim(); }
+  all();
+  if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", all);
+})();
+</script>
+</body>
+</html>

@@ -136,12 +136,12 @@
 | 06 | [`04_I2C_Communication/06_I2C_OLED_SSD1306_c`](Examples/04_I2C_Communication/06_I2C_OLED_SSD1306_c) | HAL, I2C | (검토 전) SSD1306 OLED, 프레임버퍼, 선/숫자/애니메이션 |
 | 07 | [`04_I2C_Communication/07_I2C_EEPROM_AT24C_c`](Examples/04_I2C_Communication/07_I2C_EEPROM_AT24C_c) | HAL, I2C | (검토 전) AT24Cxx EEPROM: 16비트 주소, 페이지 경계, ACK 폴링 |
 | 08 | [`04_I2C_Communication/08_I2C_DS3231_RTC_c`](Examples/04_I2C_Communication/08_I2C_DS3231_RTC_c) | HAL, I2C | (검토 전) 외장 RTC DS3231: BCD 시각, 온도, OSF 플래그 |
-| 01 | [`05_SPI_Communication/01_SPI_Loopback_c`](Examples/05_SPI_Communication/01_SPI_Loopback_c) | HAL, SPI | (검토 전) SPI1 마스터 루프백(MOSI-MISO 점퍼), 분주비별 전송 속도 측정 |
+| 01 | [`05_SPI_Communication/01_SPI_Loopback`](Examples/05_SPI_Communication/01_SPI_Loopback) | HAL, SPI | (검토 전) SPI1 마스터 루프백(MOSI-MISO 점퍼), 분주비별 전송 속도 측정 |
 | 02 | [`05_SPI_Communication/02_SPI_DMA_Fullduplex_c`](Examples/05_SPI_Communication/02_SPI_DMA_Fullduplex_c) | HAL, SPI, DMA | (검토 전) SPI1 전이중 DMA 전송, 폴링 방식과 시간/CPU 여유 비교 |
 | 03 | [`05_SPI_Communication/03_SPI_OLED_SSD1306_c`](Examples/05_SPI_Communication/03_SPI_OLED_SSD1306_c) | HAL, SPI | (검토 전) SPI 로 SSD1306 OLED (D/C 핀, 8MHz) |
 | 04 | [`05_SPI_Communication/04_SPI_SDcard_c`](Examples/05_SPI_Communication/04_SPI_SDcard_c) | HAL, SPI | (검토 전) SPI 모드 SD 카드 초기화, 섹터 읽기(MBR), 용량 계산 |
 | 05 | [`05_SPI_Communication/05_SPI_Flash_W25Qxx_c`](Examples/05_SPI_Communication/05_SPI_Flash_W25Qxx_c) | HAL, SPI | (검토 전) SPI NOR Flash(W25Qxx): JEDEC ID, 섹터 소거, 페이지 프로그램 |
-| 06 | [`05_SPI_Communication/06_SPI_MAX7219_c`](Examples/05_SPI_Communication/06_SPI_MAX7219_c) | HAL, SPI | (검토 전) MAX7219 8x8 LED 매트릭스, 16비트 프레임/LOAD 반영 |
+| 06 | [`05_SPI_Communication/06_SPI_MAX7219`](Examples/05_SPI_Communication/06_SPI_MAX7219) | HAL, SPI | (검토 전) MAX7219 8자리 7세그먼트, 16비트 프레임/LOAD 반영 |
 | 01 | [`06_Timers_RTC/01_TIM_TimeBase`](Examples/06_Timers_RTC/01_TIM_TimeBase) | HAL, TIM | 타이머 주기 인터럽트(`HAL_TIM_PeriodElapsedCallback`)로 LED 토글 |
 | 02 | [`06_Timers_RTC/02_TIM_TimeBase_Polling`](Examples/06_Timers_RTC/02_TIM_TimeBase_Polling) | HAL, TIM | 01의 폴링 버전: `SR.UIF` 직접 확인·클리어, printf 블로킹으로 인한 틱 누락(lag) 관찰 |
 | 03 | [`06_Timers_RTC/03_TIM_Overflow_Counter`](Examples/06_Timers_RTC/03_TIM_Overflow_Counter) | HAL+레지스터, TIM | 오버플로 횟수(`gOvf`)를 상위 16비트로 붙인 32비트 µs 시계, 두 번 읽기 경쟁 조건과 UIF 보정
@@ -199,6 +199,24 @@
 예제는 기능별 그룹 폴더 아래에 있고, **예제 폴더 번호는 그룹 안에서 항상 `01`부터 순서대로** 붙인다. 폴더명 끝의 `_c`는 Claude가 작성한 예제(검토 전)를 뜻한다. `12_Advanced_Topics`는 3학년 2학기 기본 진도를 넘어서는 **심화(선택)** 예제만 모아 둔 그룹이며, 나머지 01~11 그룹이 한 학기 분량이다. 그룹별 안내는 [Examples/README.md](Examples/README.md) 참고.
 
 각 예제 폴더는 PlatformIO 프로젝트(`platformio.ini` 포함) 또는 STM32CubeIDE 프로젝트(`.project`/`.cproject`/`.ioc` 포함) 형태이며, VS Code에서 PlatformIO 확장으로 열어 빌드·업로드하는 것을 기본으로 한다.
+
+## 프로젝트 템플릿 (`Projects/`)
+
+`Examples/`에서 주변장치를 하나씩 익힌 뒤, 여러 기능을 한 프로그램에 묶어 쓰는 **시작점 템플릿** 9종이다. 각 템플릿은 HAL + CubeMX(`.ioc`) 기반의 독립된 PlatformIO 프로젝트이며, 폴더 하나만 복사해 가도 빌드된다. 01~03은 검토를 마쳤고 04~09는 검토 전(`_c`) 상태이다. PlatformIO 빌드와 PC에서 할 수 있는 시험(계산, 모의 신호, 파서 시험)만 확인했다. 실보드 동작은 확인하지 않았다.
+
+| 템플릿 | 묶은 기능 |
+|---|---|
+| [`01_Skeleton`](Projects/01_Skeleton) | printf, 비차단 주기 스케줄러, IWDG, 버튼 디바운스. 모든 프로젝트의 출발점 |
+| [`02_UART_CLI_Shell`](Projects/02_UART_CLI_Shell) | 수신 인터럽트 + 링 버퍼, 명령 테이블 파서 |
+| [`03_ADC_DMA_Logger`](Projects/03_ADC_DMA_Logger) | 타이머 트리거 ADC + DMA, CSV 출력 |
+| [`04_FSM_Controller_c`](Projects/04_FSM_Controller_c) | 상태기계, 버튼 이벤트, 타이머 |
+| [`05_LowPower_SensorNode_c`](Projects/05_LowPower_SensorNode_c) | I2C 센서, RTC 알람, Stop 모드, BKP |
+| [`06_Biosignal_Sampler_c`](Projects/06_Biosignal_Sampler_c) | 고정 fs 샘플링, 이진 프레임, 교체형 분석 알고리즘 |
+| [`07_PWM_Stimulator_c`](Projects/07_PWM_Stimulator_c) | 가변 주파수·듀티 PWM, CLI 제어 |
+| [`08_Pulse_Timing_Capture_c`](Projects/08_Pulse_Timing_Capture_c) | 입력 캡처로 펄스 간격·폭 측정 |
+| [`09_BLE_Biosignal_Stream_c`](Projects/09_BLE_Biosignal_Stream_c) | 06 + BLE 중계 보드(Feather nRF52840)로 무선 전송 |
+
+처음에는 01의 구조(작업 함수 + 작업 표, 루프 끝 워치독)를 먼저 이해한다. 02~09는 모두 이 구조 위에 기능을 얹었다. 템플릿 선택 기준, 복사해 쓰는 법, 공통 구조는 [Projects/README.md](Projects/README.md)에, 각 템플릿의 구조·동작·실험·확인 문제는 템플릿 폴더의 `예제설명.html`에 있다.
 
 ## 참고 문서 (`Docs/`)
 
